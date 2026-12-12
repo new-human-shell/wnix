@@ -15,6 +15,12 @@ buildNpmPackage (finalAttrs: {
   };
 
   env.ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
+
+  postPatch = ''
+    substituteInPlace src/lib/universe-seeds.cjs \
+      --replace-quiet "https://github.com/thedynamiclinker/lord" "https://github.com/the-third-mountain/lord"
+  '';
+
   nativeBuildInputs = [ makeWrapper pkg-config ];
   buildInputs = [ bash python3 ];
 

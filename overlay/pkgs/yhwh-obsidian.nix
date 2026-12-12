@@ -5,6 +5,12 @@ buildNpmPackage {
   version = "0.1.0";
   inherit nodejs src;
   npmDepsHash = "sha256-NvKPYFzQKmJixEPZZeWOXhBL0OrDcwoLU58uQqgLFpY=";
+
+  postPatch = ''
+    substituteInPlace lib/universe-seeds.cjs \
+      --replace-quiet "https://github.com/thedynamiclinker/lord" "https://github.com/the-third-mountain/lord"
+  '';
+
   nativeBuildInputs = [ makeWrapper ];
 
   installPhase = ''

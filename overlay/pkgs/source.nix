@@ -1,4 +1,4 @@
-{ stdenvNoCC, lib, owner, repo, rev, src }:
+{ stdenvNoCC, lib, owner, repo, rev, src, homepage }:
 
 stdenvNoCC.mkDerivation {
   pname = "root-source-${owner}-${lib.strings.sanitizeDerivationName repo}";
@@ -17,6 +17,6 @@ stdenvNoCC.mkDerivation {
 
   meta = {
     description = "Source tree for ${owner}/${repo}";
-    homepage = "https://github.com/${owner}/${repo}";
+    inherit homepage;
   };
 }

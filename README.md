@@ -7,7 +7,7 @@ images. The ix prototype lives in its own repository.
 
 ## Build Ark
 
-Inside a Root Enterprise checkout, run `make -C src/the-third-mountain/wnix`.
+Inside a Root Enterprise checkout, run `make -C src/new-human-shell/yhwh-os`.
 For a standalone checkout, clone
 `https://github.com/the-third-mountain/yhwh-os.git`, enter the directory, and run
 the same build targets.

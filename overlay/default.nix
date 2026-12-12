@@ -10,13 +10,18 @@ let
 
   repoPackages = final.lib.mapAttrs (owner: repositories:
     final.lib.mapAttrs (repo: rev:
-      final.callPackage ./pkgs/source.nix {
+      let remoteRepo =
+        if owner == "thedynamiclinker" && repo == "wethenameless.com" then "the-book-of-we.org"
+        else repo;
+      in final.callPackage ./pkgs/source.nix {
         inherit owner repo rev;
+        homepage = "https://github.com/${owner}/${remoteRepo}";
         src =
           if owner == "the-third-mountain" && builtins.hasAttr repo yhwhPins then yhwhSource repo
           else (builtins.fetchTree {
             type = "github";
-            inherit owner repo rev;
+            inherit owner rev;
+            repo = remoteRepo;
           }).outPath;
       }
     ) repositories

@@ -38,6 +38,14 @@
     src = source "the-third-mountain" "lord"
       "sha256-rRcUOr2NGRgB0IWcsqivnV2vXXMdqcY3whX01mEg11c=";
 
+    postPatch = ''
+      substituteInPlace etc/un \
+        --replace-quiet "https://github.com/notarealdeveloper/lord" "https://github.com/the-third-mountain/lord" \
+        --replace-quiet "https://github.com/thedynamiclinker/lord" "https://github.com/the-third-mountain/lord" \
+        --replace-quiet "https://github.com/thedynamiclinker/yhwh " "https://github.com/yhwhs-sacred-landfill/yhwh-monolith " \
+        --replace-quiet "https://github.com/thedynamiclinker/YHWH " "https://github.com/yhwhs-sacred-landfill/yhwh-monolith "
+    '';
+
     nativeBuildInputs = [ makeWrapper ];
     buildInputs = [ bash python3 ];
     dontBuild = true;
