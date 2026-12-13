@@ -37,15 +37,19 @@ in
   the-third-mountain = {
     ".github" = "1c26b08f5ab13ce6d0a32d6cfbda06447f1ac334";
     ix = archive "ix-2" "4288d07edf5a1b837816974bc63d622301a0dca6";
-    lord = "5066d3230d1a50c8af115b2567474035482f125e";
+    lord = { owner = "new-human-shell"; repo = "lord"; rev = "aa8bc8fb6b579b3efe9e72a228055485e685046a"; };
     "the-third-mountain.github.io" = archive "new-human-shell.github.io" "ac275246b8646ac390d0665fcd4858e537099f78";
     the-we-board = "3602c86cc64464562cc3e5dc3ba045477a44f723";
     vision = "46b7f1649544e6bd82a272d6c457286285b05f1f";
-  } // builtins.mapAttrs (_: pin: pin.rev) yhwhPins;
+  } // builtins.mapAttrs (repo: pin: {
+    owner = pin.owner or "the-third-mountain";
+    inherit repo;
+    inherit (pin) rev;
+  }) yhwhPins;
   thedynamiclinker = {
     ".github" = "6cc1ac1bf44e66687006892f47bb00f7b4de794e";
     exec = "14abc4da93620f80c8af5428bd0bc40c3d327611";
-    the-root-enterprise = "a0612ddf0bdd264c0a773f1eef2ad69201942d14";
+    the-root-enterprise = "3c8f8eaeae42ad22ed14af1c99e9eb0c26bf9907";
     "thedynamiclinker.com" = "ea6b0f49097647a061c11e99c65db29255f8283b";
     "thedynamiclinker.github.io" = archive "thedynamiclinker.github.io" "a85ac098c8495dd6707d3c9d1ea234763fa3e133";
     "wethenameless.com" = {
@@ -56,11 +60,11 @@ in
   };
   worse-is-better = {
     ".github" = "e8180367d6523872b37665684cbadb36bd3c7ab2";
-    babel = "d56b180d8b1499160275fe188ac521b3b9cf80b0";
+    babel = { owner = "old-world-code"; repo = "babel"; rev = "d56b180d8b1499160275fe188ac521b3b9cf80b0"; };
     godel = "757849558227a96178f0598965fd781abe2e05be";
     grug = "5036eb04ec5750d92e4170cdde6ec33e4609ffe9";
-    jwnix = "bf52e98412ca2d9c333563dc2d4c3e4864dda8ab";
-    noelf = "42d3b79ca9d97904410226eae31ca511178b337b";
+    jwnix = { owner = "old-world-code"; repo = "jwnix"; rev = "bf52e98412ca2d9c333563dc2d4c3e4864dda8ab"; };
+    noelf = { owner = "old-world-code"; repo = "noelf"; rev = "42d3b79ca9d97904410226eae31ca511178b337b"; };
     rubberhose = "40fe2fd78b57633fd2ae0e673cb43714a31328a2";
     "worse-is-better.github.io" = archive "old-world-code.github.io" "38f0b87321f89d1e35c42587aa1adf3c576a41d7";
   };

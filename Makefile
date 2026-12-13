@@ -61,10 +61,10 @@ clean:
 	@if test -L result-minimal; then unlink result-minimal; fi
 
 install:
-	install -Dm755 "$(SOURCE_ROOT)/bin/yhwh-os" "$(DESTDIR)$(PREFIX)/bin/yhwh-os"
-	install -d "$(DESTDIR)$(PREFIX)/lib/yhwh-os"
-	cd "$(SOURCE_ROOT)" && cp -R Makefile README.md bin installer iso-common.nix iso-gui.nix iso.nix lib overlay root-payload.nix template "$(DESTDIR)$(PREFIX)/lib/yhwh-os/"
+	install -Dm755 "$(SOURCE_ROOT)/bin/wnix" "$(DESTDIR)$(PREFIX)/bin/wnix"
+	install -d "$(DESTDIR)$(PREFIX)/lib/wnix"
+	cd "$(SOURCE_ROOT)" && cp -R Makefile README.md bin installer iso-common.nix iso-gui.nix iso.nix lib overlay root-payload.nix template "$(DESTDIR)$(PREFIX)/lib/wnix/"
 
 uninstall:
-	rm -f "$(DESTDIR)$(PREFIX)/bin/yhwh-os"
-	rm -rf "$(DESTDIR)$(PREFIX)/lib/yhwh-os"
+	rm -f "$(DESTDIR)$(PREFIX)/bin/wnix"
+	rm -rf "$(DESTDIR)$(PREFIX)/lib/wnix"

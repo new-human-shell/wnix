@@ -2,9 +2,12 @@
 set -eu
 
 prefix=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-source=${YHWH_OS_SOURCE:-"$prefix/lib/yhwh-os"}
-if [ -z "${YHWH_OS_SOURCE:-}" ] && [ -f "$prefix/iso-gui.nix" ]; then
-    source=$prefix
+source=${WNIX_SOURCE:-${YHWH_OS_SOURCE:-}}
+if [ -z "$source" ]; then
+    source=$prefix/lib/wnix
+    if [ -f "$prefix/iso-gui.nix" ]; then
+        source=$prefix
+    fi
 fi
 work=${XDG_CACHE_HOME:-"$HOME/.cache"}/yhwh/os
 case "$source" in /*) ;; *) source=$PWD/$source ;; esac
@@ -26,10 +29,7 @@ find_image() {
     data=${XDG_DATA_HOME:-"$HOME/.local/share"}
     for directory in "$source" "$PWD" \
         "${ROOT:-$PWD}/src/new-human-shell/wnix" "$PWD/src/new-human-shell/wnix" \
-        "${ROOT:-$PWD}/src/new-human-shell/yhwh-os" "$PWD/src/new-human-shell/yhwh-os" \
-        "${ROOT:-$PWD}/src/the-third-mountain/yhwh-os" "$PWD/src/the-third-mountain/yhwh-os" \
-        "${ROOT:-$PWD}/src/the-third-mountain/wnix" "$PWD/src/the-third-mountain/wnix" \
-        "$data/yhwh/src/yhwh-os" "$work"; do
+        "$data/yhwh/src/wnix" "$work"; do
         if [ -f "$directory/$image" ] && [ -r "$directory/$image" ]; then
             printf '%s\n' "$directory/$image"
             return 0
@@ -62,12 +62,12 @@ open_vm() {
                 ;;
             --headless) headless=yes ;;
             --help|-h)
-                printf '%s\n' 'Usage: yhwh-os open [--iso FILE] [--memory SIZE] [--cpus COUNT] [--headless]' \
+                printf '%s\n' 'Usage: wnix open [--iso FILE] [--memory SIZE] [--cpus COUNT] [--headless]' \
                     'Boot Wnix in QEMU with a disposable 32 GiB virtual disk.' \
                     'Use an existing graphical ISO or build it if needed. Default memory is 4 GiB.'
                 return
                 ;;
-            *) fail "Unknown option $1. Use yhwh-os open --help." ;;
+            *) fail "Unknown option $1. Use wnix open --help." ;;
         esac
         shift
     done
@@ -117,8 +117,8 @@ open_vm() {
 
 case "${1:-}" in
     --help|-h|'')
-        printf '%s\n' 'Usage: yhwh-os open [OPTIONS] | gui | minimal | both' \
-            'Open Wnix in QEMU or build an installer ISO under the YHWH OS cache directory.'
+        printf '%s\n' 'Usage: wnix open [OPTIONS] | gui | minimal | both' \
+            'Open Wnix in QEMU or build an installer ISO in the image cache.'
         ;;
     open)
         shift

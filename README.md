@@ -18,7 +18,7 @@ make minimal  # Standalone terminal ISO
 make both     # Both images
 ```
 
-Run `make install` to install the `yhwh-os` image builder into a Unix prefix.
+Run `make install` to install the `wnix` image builder into a Unix prefix.
 
 The build fetches Nixpkgs under `src/`. It uses a complete local Root Enterprise
 checkout for the live files when available. A standalone build needs GitHub
@@ -35,7 +35,7 @@ configuration's pin with `nix flake update nixpkgs --flake path:./template`.
 
 ## Boot and install
 
-Run `yhwh open wnix` or `yhwh-os open` to boot Wnix in QEMU. The launcher
+Run `yhwh open wnix` or `wnix open` to boot Wnix in QEMU. The launcher
 uses an existing graphical ISO in the checkout or image cache, or builds
 one when neither has it. Use `--iso FILE` to select an image yourself.
 The VM uses a disposable 32 GiB virtual disk. Use `--memory SIZE` and
@@ -75,6 +75,9 @@ Your system configuration is a Git repository at `~/wnix`. Account and machine
 settings live in `configuration.nix`, and desktop, package, god, and personal
 repository choices live in `selections.nix`. Run `make check` to evaluate the
 configuration and `make` to switch.
+
+When updating an existing overlay, select `yhwh-gtk` for the GTK workspace in
+`selections.nix`.
 
 If you entered personal GitHub repositories, run `wnix-get-personal` to clone
 them under `~/src/<owner>/<repo>`. Git uses your own GitHub credentials for

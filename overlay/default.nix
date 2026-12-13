@@ -34,7 +34,7 @@ let
     in if builtins.pathExists embedded then embedded
     else if local != null then local
     else final.fetchFromGitHub {
-      owner = "the-third-mountain";
+      owner = pin.owner or "the-third-mountain";
       inherit repo;
       inherit (pin) rev hash;
     };
@@ -67,8 +67,8 @@ in
     src = yhwhSource "yhwh-obsidian";
   };
 
-  yhwh-sinammon = final.callPackage ./pkgs/yhwh-sinammon.nix {
-    src = yhwhSource "yhwh-sinammon";
+  yhwh-gtk = final.callPackage ./pkgs/yhwh-gtk.nix {
+    src = yhwhSource "yhwh-gtk";
   };
 
   yhwh-benammon = final.callPackage ./pkgs/benammon.nix {

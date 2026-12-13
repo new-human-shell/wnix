@@ -6,7 +6,7 @@ let
     gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav
   ]);
 in stdenvNoCC.mkDerivation {
-  pname = "yhwh-sinammon";
+  pname = "yhwh-gtk";
   version = "0.1.0";
   inherit src;
   nativeBuildInputs = [ makeWrapper nodejs ];
@@ -14,13 +14,13 @@ in stdenvNoCC.mkDerivation {
 
   installPhase = ''
     runHook preInstall
-    runtime="$out/lib/yhwh-sinammon"
+    runtime="$out/lib/yhwh-gtk"
     mkdir -p "$runtime/src" "$runtime/bin"
-    cp -R src/tools src/yhwh-sinammon "$runtime/src/"
-    install -Dm755 bin/yhwh-sinammon "$runtime/bin/yhwh-sinammon"
+    cp -R src/tools src/yhwh-gtk "$runtime/src/"
+    install -Dm755 bin/yhwh-gtk "$runtime/bin/yhwh-gtk"
     cp -R share "$out/share"
     patchShebangs "$runtime/bin"
-    makeWrapper "$runtime/bin/yhwh-sinammon" "$out/bin/yhwh-sinammon" \
+    makeWrapper "$runtime/bin/yhwh-gtk" "$out/bin/yhwh-gtk" \
       --set-default SINAMMON_CJS "${cjs}/bin/cjs" \
       --set-default YHWH_EL_SOURCE "${yhwh-el}/lib/yhwh-el" \
       --prefix PATH : "${lib.makeBinPath [ nodejs coreutils yhwh-el ]}" \
@@ -30,9 +30,9 @@ in stdenvNoCC.mkDerivation {
   '';
 
   meta = {
-    description = "Sinammon GTK workspace";
-    homepage = "https://github.com/the-third-mountain/yhwh-sinammon";
-    mainProgram = "yhwh-sinammon";
+    description = "YHWH GTK workspace";
+    homepage = "https://github.com/new-human-shell/yhwh-gtk";
+    mainProgram = "yhwh-gtk";
     platforms = lib.platforms.linux;
   };
 }

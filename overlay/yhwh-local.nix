@@ -3,11 +3,7 @@ let
   localWorkspace = builtins.getEnv "WNIX_YHWH_SOURCES";
 in repo:
 let
-  checkout = /. + "${localWorkspace}/${repo}";
-  legacy = /. + "${localWorkspace}/yhwh-gtk";
-  directory =
-    if repo == "yhwh-sinammon" && !builtins.pathExists checkout then legacy
-    else checkout;
+  directory = /. + "${localWorkspace}/${repo}";
 in if localWorkspace == "" || !builtins.pathExists directory then null else
   lib.cleanSourceWith {
     src = directory;

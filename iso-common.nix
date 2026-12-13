@@ -5,7 +5,7 @@ let
   workingSource = import ./overlay/yhwh-local.nix { inherit lib; };
   appNames = [
     "yhwh" "yhwh-el" "yhwh-shaddai" "yhwh-three" "yhwh-baal"
-    "yhwh-benammon" "yhwh-sinammon" "yhwh-obsidian"
+    "yhwh-benammon" "yhwh-gtk" "yhwh-obsidian"
   ];
   copyOverlay = target: ''
     cp -R ${overlay} "${target}"

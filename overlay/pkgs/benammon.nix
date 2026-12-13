@@ -1,7 +1,7 @@
 { lib, runCommand, src, YHWH, bash, makeWrapper, cinnamon, cinnamon-session
 , cinnamon-settings-daemon, muffin, nemo, gnome-keyring, at-spi2-core
 , cjs, electron, gtk3, libsoup_3, nodejs, webkitgtk_4_1, xapp, xdg-user-dirs
-, xprop, gst_all_1, yhwh-sinammon
+, xprop, gst_all_1, yhwh-gtk
 }:
 
 let
@@ -25,7 +25,7 @@ runCommand "benammon-${runtime.version}" {
   passthru.providedSessions = [ "binnamon-session" ];
   meta = {
     description = "Cinnamon desktop with the YHWH workspace";
-    homepage = "https://github.com/the-third-mountain/yhwh-benammon";
+    homepage = "https://github.com/new-human-shell/yhwh-benammon";
     mainProgram = "binnamon-session";
     platforms = lib.platforms.linux;
   };
@@ -77,7 +77,7 @@ runCommand "benammon-${runtime.version}" {
   install -Dm644 ${src}/share/man/man1/yhwh-benammon.1 "$out/share/man/man1/yhwh-benammon.1"
   patchShebangs "$out/lib/binnamon/bin/yhwh-benammon"
   makeWrapper "$out/lib/binnamon/bin/yhwh-benammon" "$out/bin/yhwh-benammon" \
-    --prefix PATH : "$out/bin:${yhwh-sinammon}/bin"
+    --prefix PATH : "$out/bin:${yhwh-gtk}/bin"
 
   makeWrapper ${cinnamon-session}/bin/cinnamon-session "$out/bin/binnamon-session" \
     --add-flags "--session=binnamon --autostart=$out/etc/xdg/autostart" \

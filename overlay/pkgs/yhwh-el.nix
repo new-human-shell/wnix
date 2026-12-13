@@ -18,7 +18,8 @@ buildNpmPackage (finalAttrs: {
 
   postPatch = ''
     substituteInPlace src/lib/universe-seeds.cjs \
-      --replace-quiet "https://github.com/thedynamiclinker/lord" "https://github.com/the-third-mountain/lord"
+      --replace-quiet "https://github.com/thedynamiclinker/lord" "https://github.com/new-human-shell/lord" \
+      --replace-quiet "https://github.com/the-third-mountain/lord" "https://github.com/new-human-shell/lord"
   '';
 
   nativeBuildInputs = [ makeWrapper pkg-config ];
@@ -51,7 +52,7 @@ buildNpmPackage (finalAttrs: {
 
   meta = {
     description = "YHWH Electron workspace";
-    homepage = "https://github.com/the-third-mountain/yhwh-el";
+    homepage = "https://github.com/new-human-shell/yhwh-el";
     mainProgram = "yhwh-el";
     platforms = lib.platforms.linux;
   };
