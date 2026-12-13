@@ -1,15 +1,15 @@
 # wnix (doubleunix)
 
 wnix is the Root Enterprise's NixOS derivative. We're running wnix while we
-await the anointed operating system, ix (ιχ). Ark builds the wnix installer
-images. The ix prototype lives in its own repository.
-[ix prototype](https://github.com/the-third-mountain/ix)
+await the anointed operating system, [ix (ιχ)](https://github.com/new-human-shell/ix).
+Ark builds the wnix installer images. The
+[Horeb boot prototype](https://github.com/yhwhs-sacred-landfill/ix-2) lives in the archive.
 
 ## Build Ark
 
 Inside a Root Enterprise checkout, run `make -C src/new-human-shell/yhwh-os`.
 For a standalone checkout, clone
-`https://github.com/the-third-mountain/yhwh-os.git`, enter the directory, and run
+`https://github.com/new-human-shell/yhwh-os.git`, enter the directory, and run
 the same build targets.
 
 ```sh

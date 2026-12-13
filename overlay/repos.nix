@@ -1,8 +1,12 @@
-let yhwhPins = import ./yhwh-sources.nix; in
+let
+  yhwhPins = import ./yhwh-sources.nix;
+  # Keep the package and installed directory names used by older Wnix setups.
+  archive = repo: rev: { owner = "yhwhs-sacred-landfill"; inherit repo rev; };
+in
 {
   logos-demos = {
     ".github" = "5206501a5cdb03525ad51c18a4159846bd7bb31e";
-    "logos-demos.github.io" = "c34e3070847d9b8d8c346b0abc63653d11d33d5e";
+    "logos-demos.github.io" = archive "the-book-of-we.github.io" "c34e3070847d9b8d8c346b0abc63653d11d33d5e";
     sudocode = "912efeaaeee254e1f263d304858d6d7b8b07c33c";
     we-the-nameless = "5c84819639285b7a25ea327f040277c4f635f3df";
   };
@@ -10,7 +14,7 @@ let yhwhPins = import ./yhwh-sources.nix; in
     ".github" = "1c0c2953eafafbbffc2ef905f8ea9a8ae3b2c792";
     a-taste-of-cun = "187eb856ecbe778350d745d6bf799b243809efac";
     heisig = "d56272869d2ce4d6ba8e1faf2784862d0c9bc6be";
-    "shower-shoes.github.io" = "c066b6b17329369cb24777ef73259cc986e308a7";
+    "shower-shoes.github.io" = archive "new-human-school.github.io" "c066b6b17329369cb24777ef73259cc986e308a7";
     the-alphabet = "c63ffed707307a1283f14a5a7931cb1e454f07f0";
     the-big-ld-dict = "f9b249aeb0b45ec226fd3e51ccce3f0826302cb6";
   };
@@ -24,17 +28,17 @@ let yhwhPins = import ./yhwh-sources.nix; in
     greece = "b08e0c0c0a3090c9135e644bdfe4a686d21f23ae";
     india = "fa00d3210b661f9d54eeabfea92015320c68cdd1";
     rome = "5b4c9e67638e9f939eb138c53d02a03d16355193";
-    "the-old-books.github.io" = "e66c5bc22cb306210515445ae34d3579f7aebe1e";
+    "the-old-books.github.io" = archive "old-world-books.github.io" "e66c5bc22cb306210515445ae34d3579f7aebe1e";
   };
   the-root-enterprise = {
     ".github" = "43ed781c88ce2ca1e18afbd0b2e5d4b0c7c34a78";
-    "the-root-enterprise.github.io" = "942d4438428e3631c37960d9ae7fb9789bc14b96";
+    "the-root-enterprise.github.io" = archive "the-book-of-us.github.io" "942d4438428e3631c37960d9ae7fb9789bc14b96";
   };
   the-third-mountain = {
     ".github" = "1c26b08f5ab13ce6d0a32d6cfbda06447f1ac334";
-    ix = "4288d07edf5a1b837816974bc63d622301a0dca6";
+    ix = archive "ix-2" "4288d07edf5a1b837816974bc63d622301a0dca6";
     lord = "5066d3230d1a50c8af115b2567474035482f125e";
-    "the-third-mountain.github.io" = "ac275246b8646ac390d0665fcd4858e537099f78";
+    "the-third-mountain.github.io" = archive "new-human-shell.github.io" "ac275246b8646ac390d0665fcd4858e537099f78";
     the-we-board = "3602c86cc64464562cc3e5dc3ba045477a44f723";
     vision = "46b7f1649544e6bd82a272d6c457286285b05f1f";
   } // builtins.mapAttrs (_: pin: pin.rev) yhwhPins;
@@ -43,8 +47,12 @@ let yhwhPins = import ./yhwh-sources.nix; in
     exec = "14abc4da93620f80c8af5428bd0bc40c3d327611";
     the-root-enterprise = "a0612ddf0bdd264c0a773f1eef2ad69201942d14";
     "thedynamiclinker.com" = "ea6b0f49097647a061c11e99c65db29255f8283b";
-    "thedynamiclinker.github.io" = "a85ac098c8495dd6707d3c9d1ea234763fa3e133";
-    "wethenameless.com" = "667ecf290a7480a8802f05b4e2bfb981fce61daf";
+    "thedynamiclinker.github.io" = archive "thedynamiclinker.github.io" "a85ac098c8495dd6707d3c9d1ea234763fa3e133";
+    "wethenameless.com" = {
+      owner = "thedynamiclinker";
+      repo = "the-book-of-we.org";
+      rev = "667ecf290a7480a8802f05b4e2bfb981fce61daf";
+    };
   };
   worse-is-better = {
     ".github" = "e8180367d6523872b37665684cbadb36bd3c7ab2";
@@ -54,7 +62,7 @@ let yhwhPins = import ./yhwh-sources.nix; in
     jwnix = "bf52e98412ca2d9c333563dc2d4c3e4864dda8ab";
     noelf = "42d3b79ca9d97904410226eae31ca511178b337b";
     rubberhose = "40fe2fd78b57633fd2ae0e673cb43714a31328a2";
-    "worse-is-better.github.io" = "38f0b87321f89d1e35c42587aa1adf3c576a41d7";
+    "worse-is-better.github.io" = archive "old-world-code.github.io" "38f0b87321f89d1e35c42587aa1adf3c576a41d7";
   };
   yhwhs-sacred-landfill = {
     ".github" = "db0bc72fa9f341c2b0974d648f49a68bec9e6fcc";
@@ -74,7 +82,7 @@ let yhwhPins = import ./yhwh-sources.nix; in
     hellos = "522296d94e4f26f710cb79ff3a85539afaec0444";
     human-nature-slang = "f8073d42b65b383eb2a0c4bfd959b9a20efef1d0";
     human-says-nonsense = "20ad35b86053c52c07cd56a4e3fefb7d54a0daa3";
-    ix = "0b2c40436ecdd9ae0d89a2d54be8eeecaeab29d0";
+    ix = archive "ix-1" "0b2c40436ecdd9ae0d89a2d54be8eeecaeab29d0";
     kernel-and-init = "7235ba764f5837b6bc2d5900472715d1037dde7d";
     LD = "e1ec0964e31bd3a5be029958f202302c326c3636";
     lisp = "7afa33ac4438d1cc057c0b3eb1f7115abb6a49db";

@@ -3,26 +3,23 @@ final: prev:
 let
   repos = import ./repos.nix;
 
-  source = owner: repo: hash: final.fetchFromGitHub {
-    inherit owner repo hash;
-    rev = repos.${owner}.${repo};
-  };
+  repoPin = owner: repo:
+    let pin = repos.${owner}.${repo};
+    in if builtins.isString pin then { inherit owner repo; rev = pin; } else pin;
+
+  source = owner: repo: hash:
+    final.fetchFromGitHub (repoPin owner repo // { inherit hash; });
 
   repoPackages = final.lib.mapAttrs (owner: repositories:
-    final.lib.mapAttrs (repo: rev:
-      let remoteRepo =
-        if owner == "thedynamiclinker" && repo == "wethenameless.com" then "the-book-of-we.org"
-        else repo;
+    final.lib.mapAttrs (repo: _:
+      let pin = repoPin owner repo;
       in final.callPackage ./pkgs/source.nix {
-        inherit owner repo rev;
-        homepage = "https://github.com/${owner}/${remoteRepo}";
+        inherit owner repo;
+        inherit (pin) rev;
+        homepage = "https://github.com/${pin.owner}/${pin.repo}";
         src =
           if owner == "the-third-mountain" && builtins.hasAttr repo yhwhPins then yhwhSource repo
-          else (builtins.fetchTree {
-            type = "github";
-            inherit owner rev;
-            repo = remoteRepo;
-          }).outPath;
+          else (builtins.fetchTree (pin // { type = "github"; })).outPath;
       }
     ) repositories
   ) repos;
