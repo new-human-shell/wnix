@@ -36,7 +36,7 @@
     pname = "lord";
     version = "unstable";
     src = source "the-third-mountain" "lord"
-      "sha256-VVllUqV7G9QlYQ6mgxIb5IdGeB6SOtw63K6QGZgKvg0=";
+      "sha256-rRcUOr2NGRgB0IWcsqivnV2vXXMdqcY3whX01mEg11c=";
 
     postPatch = ''
       substituteInPlace etc/un \
@@ -45,6 +45,9 @@
         --replace-quiet "https://github.com/the-third-mountain/lord" "https://github.com/new-human-shell/lord" \
         --replace-quiet "https://github.com/thedynamiclinker/yhwh " "https://github.com/yhwhs-sacred-landfill/yhwh-monolith " \
         --replace-quiet "https://github.com/thedynamiclinker/YHWH " "https://github.com/yhwhs-sacred-landfill/yhwh-monolith "
+
+      substituteInPlace lib/bash/completions/yhwh.bash \
+        --replace-fail yhwh-sinammon yhwh-gtk
     '';
 
     nativeBuildInputs = [ makeWrapper ];

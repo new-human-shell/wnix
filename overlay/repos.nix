@@ -37,7 +37,7 @@ in
   the-third-mountain = {
     ".github" = "1c26b08f5ab13ce6d0a32d6cfbda06447f1ac334";
     ix = archive "ix-2" "4288d07edf5a1b837816974bc63d622301a0dca6";
-    lord = { owner = "new-human-shell"; repo = "lord"; rev = "aa8bc8fb6b579b3efe9e72a228055485e685046a"; };
+    lord = { owner = "new-human-shell"; repo = "lord"; rev = "5066d3230d1a50c8af115b2567474035482f125e"; };
     "the-third-mountain.github.io" = archive "new-human-shell.github.io" "ac275246b8646ac390d0665fcd4858e537099f78";
     the-we-board = "3602c86cc64464562cc3e5dc3ba045477a44f723";
     vision = "46b7f1649544e6bd82a272d6c457286285b05f1f";
