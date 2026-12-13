@@ -7,9 +7,9 @@ Ark builds the wnix installer images. The
 
 ## Build Ark
 
-Inside a Root Enterprise checkout, run `make -C src/new-human-shell/yhwh-os`.
+Inside a Root Enterprise checkout, run `make -C src/new-human-shell/wnix`.
 For a standalone checkout, clone
-`https://github.com/new-human-shell/yhwh-os.git`, enter the directory, and run
+`https://github.com/new-human-shell/wnix.git`, enter the directory, and run
 the same build targets.
 
 ```sh
@@ -21,10 +21,11 @@ make both     # Both images
 Run `make install` to install the `yhwh-os` image builder into a Unix prefix.
 
 The build fetches Nixpkgs under `src/`. It uses a complete local Root Enterprise
-checkout for the live files when available, and clones it into
-`src/root-enterprise` for a standalone build. Set `NIXPKGS` or
-`ROOT_ENTERPRISE` to use other local checkouts. `make pull` fast-forwards the
-source checkouts. Set `WNIX_YHWH_SOURCES` to a directory of sibling
+checkout for the live files when available. A standalone build needs GitHub
+access to clone the private workspace into `src/root-enterprise`.
+Set `NIXPKGS` or `ROOT_ENTERPRISE` to use other local checkouts.
+`make pull` fast-forwards the source checkouts.
+Set `WNIX_YHWH_SOURCES` to a directory of sibling
 modular YHWH checkouts to build against local code. A development image
 includes copies of those public app sources so the installer can also use
 them. QDE uses a private source repository. Build its optional Nix package

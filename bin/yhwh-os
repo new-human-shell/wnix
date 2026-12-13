@@ -25,8 +25,8 @@ build_image() {
 find_image() {
     data=${XDG_DATA_HOME:-"$HOME/.local/share"}
     for directory in "$source" "$PWD" \
-        "${ROOT:-$PWD}/src/new-human-shell/yhwh-os" "$PWD/src/new-human-shell/yhwh-os" \
         "${ROOT:-$PWD}/src/new-human-shell/wnix" "$PWD/src/new-human-shell/wnix" \
+        "${ROOT:-$PWD}/src/new-human-shell/yhwh-os" "$PWD/src/new-human-shell/yhwh-os" \
         "${ROOT:-$PWD}/src/the-third-mountain/yhwh-os" "$PWD/src/the-third-mountain/yhwh-os" \
         "${ROOT:-$PWD}/src/the-third-mountain/wnix" "$PWD/src/the-third-mountain/wnix" \
         "$data/yhwh/src/yhwh-os" "$work"; do
