@@ -1,93 +1,70 @@
 # wnix (doubleunix)
 
-wnix is the Root Enterprise's NixOS derivative. We're running wnix while we
-await the anointed operating system, [ix (ιχ)](https://github.com/new-human-shell/ix).
-Ark builds the wnix installer images. The
-[Horeb boot prototype](https://github.com/yhwhs-sacred-landfill/ix-2) lives in the archive.
+Wnix is the Root Enterprise's NixOS-based system. Ark is its installer. The
+graphical ISO uses the standard NixOS Calamares flow and adds an optional
+configuration checkout.
 
-## Build Ark
+## Build and boot the ISO
 
-Inside a Root Enterprise checkout, run `make -C src/new-human-shell/wnix`.
-For a standalone checkout, clone
-`https://github.com/new-human-shell/wnix.git`, enter the directory, and run
-the same build targets.
+Clone [new-human-shell/wnix](https://github.com/new-human-shell/wnix) on a
+Linux machine with Nix, Git, and GNU Make. Run these commands from the checkout.
 
 ```sh
-make          # Graphical ISO
-make minimal  # Standalone terminal ISO
-make both     # Both images
+make          # wnix.iso
+make minimal  # wnix-minimal.iso
 ```
 
-Run `make install` to install the `wnix` image builder into a Unix prefix.
+The images target x86-64 and support BIOS and UEFI. The first build fetches
+the revision in `nixpkgs.rev` into `src/nixpkgs`. To use a different checkout,
+run `make NIXPKGS=/path/to/nixpkgs`. Run `bin/wnix open` to try the graphical
+image in QEMU with a disposable disk. Use `--iso FILE` to try another image.
 
-The build fetches Nixpkgs under `src/`. It uses a complete local Root Enterprise
-checkout for the live files when available. A standalone build needs GitHub
-access to clone the private workspace into `src/root-enterprise`.
-Set `NIXPKGS` or `ROOT_ENTERPRISE` to use other local checkouts.
-`make pull` fast-forwards the source checkouts.
-Set `WNIX_YHWH_SOURCES` to a directory of sibling
-YHWH checkouts to build against local code. A development image includes
-copies of those public sources so the installer can also use them.
-When advancing Nixpkgs for a release, refresh the installed
-configuration's pin with `nix flake update nixpkgs --flake path:./template`.
+## Install from the ISO
 
-## Boot and install
+Boot `wnix.iso` and open **Wnix Installer**. Follow the usual NixOS screens
+for the location, keyboard, partitions, desktop environment, and account.
+On the configuration repository page, enter a public GitHub HTTPS URL
+or `owner/repo` and an absolute destination such as `/home/you/nix`. The
+path is on the system being installed. Leave those fields blank to skip.
 
-Run `yhwh open wnix` or `wnix open` to boot Wnix in QEMU. The launcher
-uses an existing graphical ISO in the checkout or image cache, or builds
-one when neither has it. Use `--iso FILE` to select an image yourself.
-The VM uses a disposable 32 GiB virtual disk. Use `--memory SIZE` and
-`--cpus COUNT` to change the guest resources, or `--headless` for a serial
-console. The x86-64 QEMU system emulator and `qemu-img` must be on PATH.
+On UEFI, Wnix uses GRUB and registers a firmware entry called `wnix`. It
+keeps its loader in `EFI/wnix` and its GRUB files in `/boot/wnix`. To reuse
+the EFI system partition, use manual partitioning, mount the existing FAT
+partition at `/boot`, and leave its format box unchecked.
 
-The graphical image is in `result/iso/` and the smaller terminal image is in
-`result-minimal/iso/`. Both support BIOS and UEFI. Use `lsblk` to identify the
-USB, then replace `/dev/sdX` with its whole-device path. Writing the image erases
-the selected USB drive.
+## Install from Linux
+
+On a running Linux system with Nix, build Ark from this checkout.
 
 ```sh
-sudo dd if=result/iso/wnix-graphical-x86_64-linux.iso of=/dev/sdX bs=4M status=progress conv=fsync
+make source
+nix-build -A wnix -o result-ark
+./result-ark/bin/wnix-ark --help
 ```
 
-Boot the graphical image to open Calamares. Choose a desktop or a text login,
-expand package groups or search Nixpkgs, then decide which gods to install.
-The **YHWH’s Strongly Encouraged Family** group shows the launcher and
-required El, Shaddai, and Three packages, plus optional desktop interfaces.
-The **Selected** tab lists the packages to install. The **Root Enterprise**
-group includes `root-exec`, the packaged commands from the exec repository.
-Both live images include `gits`, `makes`, and the Root Enterprise files under
-`/etc/root-enterprise`.
+Ark's terminal installer uses the target filesystems you mount. For example,
+mount the future root at `/mnt` and the EFI system partition at `/mnt/boot`.
+Then run `sudo ./result-ark/bin/wnix-install --root /mnt`. For a different EFI
+mount such as `/mnt/boot/efi`, use `--esp /boot/efi`. For BIOS, specify the
+target boot disk with `--bios-disk`. The installer asks for the login name and
+optional configuration repository, opens the generated NixOS configuration
+for review, and asks for confirmation before installing. Pass `--prepare`
+to generate the configuration and exit.
 
-For a manual install, use the **Minimal shell** boot entry or the standalone
-terminal image. Connect to the network and mount the target filesystems at
-`/mnt`. On UEFI machines, mount the EFI system partition at `/mnt/boot`.
-To dual-boot with an existing systemd-boot NixOS installation, reuse its EFI
-system partition without formatting it. The systemd-boot menu lists the new
-system as wnix. Run `sudo wnix-install` to detect the hardware and edit
-`configuration.nix` and `selections.nix`.
-[NixOS installation manual](https://nixos.org/manual/nixos/stable/)
+Choose the **Minimal shell** boot entry to run `sudo wnix-install` from the ISO.
+
+NixOS users can add the `wnix` derivation to `environment.systemPackages`.
+The graphical entry point is `wnix-ark` and the desktop item is **Wnix Installer**.
+The graphical installer uses polkit's `pkexec` wrapper and the KPMCore
+system service, which NixOS can enable via `security.polkit.enablePkexecWrapper`
+and `programs.partition-manager.enable`.
 
 ## After installation
 
-Your system configuration is a Git repository at `~/wnix`. Account and machine
-settings live in `configuration.nix`, and desktop, package, god, and personal
-repository choices live in `selections.nix`. Run `make check` to evaluate the
-configuration and `make` to switch.
-
-Set `wnix.desktop = "yhwh-cinnamon"` in `selections.nix` to start YHWH
-Cinnamon from LightDM. The session includes YHWH Nemo as its file manager.
-
-If you entered personal GitHub repositories, run `wnix-get-personal` to clone
-them under `~/src/<owner>/<repo>`. Git uses your own GitHub credentials for
-private repositories. When a repository name is available, the command also
-links it at `~/src/<repo>` so it can join your shell.
-
-`~/.bashrc` links to `~/root/etc/bashrc`, which you can edit directly. The
-starter loads each `~/src/<repo>/etc/bashrc` in alphabetical order and adds
-the repositories' `bin`, `lib/*sh`, and `lib/*sh/completions` directories to
-`PATH`. Run a command by name or use `import name` to load `name.sh` in
-the current shell. Existing `~/root/etc/bashrc` files are kept. Home Manager
-backs up an existing unmanaged `~/.bashrc` before linking the new startup.
-
-`nix shell wnix#yhwh` runs YHWH from the live or installed package set. Add
-your own package recipes to `~/wnix/overlay/default.nix`.
+Ark installs the generated NixOS configuration in `/etc/nixos` and includes
+itself in the installed system. A GitHub repository you supplied is checked
+out at the chosen location and owned by the new login account. To switch to
+your repository, bring over the generated hardware and Wnix boot settings,
+review the combined configuration, then rebuild using the repository's
+usual command. For a flake, that is typically
+`sudo nixos-rebuild switch --flake /path/to/nix#hostname`.

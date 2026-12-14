@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Wnix
+GenericName=System Installer
+Comment=Doubleunix.
+Exec=wnix-ark
+Icon=wnix-installer
+Terminal=false
+StartupNotify=true
+Categories=System;

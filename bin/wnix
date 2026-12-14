@@ -12,7 +12,7 @@ fi
 work=${XDG_CACHE_HOME:-"$HOME/.cache"}/yhwh/os
 case "$source" in /*) ;; *) source=$PWD/$source ;; esac
 case "$work" in /*) ;; *) work=$PWD/$work ;; esac
-image=result/iso/wnix-graphical-x86_64-linux.iso
+image=wnix.iso
 
 fail() {
     printf '%s\n' "$1" >&2
@@ -30,10 +30,12 @@ find_image() {
     for directory in "$source" "$PWD" \
         "${ROOT:-$PWD}/src/new-human-shell/wnix" "$PWD/src/new-human-shell/wnix" \
         "$data/yhwh/src/wnix" "$work"; do
-        if [ -f "$directory/$image" ] && [ -r "$directory/$image" ]; then
-            printf '%s\n' "$directory/$image"
-            return 0
-        fi
+        for candidate in "$image" "result/iso/$image" result/iso/wnix-graphical-x86_64-linux.iso; do
+            if [ -f "$directory/$candidate" ] && [ -r "$directory/$candidate" ]; then
+                printf '%s\n' "$directory/$candidate"
+                return 0
+            fi
+        done
     done
     return 1
 }
@@ -117,14 +119,14 @@ open_vm() {
 
 case "${1:-}" in
     --help|-h|'')
-        printf '%s\n' 'Usage: wnix open [OPTIONS] | gui | minimal | both' \
+        printf '%s\n' 'Usage: wnix open [OPTIONS] | iso | gui | minimal | both' \
             'Open Wnix in QEMU or build an installer ISO in the image cache.'
         ;;
     open)
         shift
         open_vm "$@"
         ;;
-    gui|minimal|both)
+    iso|gui|minimal|both)
         build_image "$1"
         ;;
     *)
