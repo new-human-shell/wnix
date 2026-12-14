@@ -14,6 +14,13 @@ ROOT_ENTERPRISE ?= $(or $(firstword $(foreach root,$(ROOT_CHECKOUTS),$(if $(wild
 
 .PHONY: iso gui minimal both source root-source pull clean install uninstall
 
+.PHONY: db db-run
+db:
+	@printf '%s\n' '{"version":1,"kind":"launch","target":"db-run","title":"Wnix","notes":"# Wnix\n\nLaunch opens the graphical installer in QEMU with a disposable virtual disk. Run `make gui` to build the graphical USB image or `make minimal` for the terminal edition. See `README.md` for the media and installer workflow."}'
+
+db-run:
+	@bin/wnix open $(if $(wildcard result/iso/wnix-graphical-x86_64-linux.iso),,$(if $(wildcard ix-x86_64-linux.iso),--iso ix-x86_64-linux.iso))
+
 define build_iso
 WNIX_ROOT_ENTERPRISE="$(abspath $(ROOT_ENTERPRISE))" nix-build "$(NIXPKGS)/nixos" -I "nixpkgs=$(NIXPKGS)" \
 	-I "nixos-config=$(SOURCE_ROOT)/$(1)" -A config.system.build.isoImage -o "$(2)"
