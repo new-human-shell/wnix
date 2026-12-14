@@ -61,7 +61,6 @@
 #   environment.systemPackages = with pkgs; [
 #     # Root Enterprise
 #     yhwh
-#     benammon
 #     lord
 #     root-exec
 #     grug
@@ -70,7 +69,6 @@
 #     # root-man
 #     # radicalize
 #     # (python3.withPackages (_: [ root-assure ]))
-#     # root-repos.the-third-mountain.benammon
 #
 #     git
 #     # gh

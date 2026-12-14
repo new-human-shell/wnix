@@ -8,10 +8,10 @@
     rev = "a68f6a1143521eb74e3af1e900c1f07894e94b85";
     hash = "sha256-RfpFyOF/KlFv/nX+ZTSqkAjrduVtFCHFSn0fES8ZzDk=";
   };
-  yhwh-benammon = {
+  yhwh-cinnamon = {
     owner = "new-human-shell";
-    rev = "d27ab2affb9e26d742c0d90a58197ecabbe7dad1";
-    hash = "sha256-9c/9fqXA7SFkBh7iW31gbg7pY04g4s1ix97werM8erY=";
+    rev = "59e8427516773f5ffc742e746e2681524fe8b5f2";
+    hash = "sha256-N+lOrkq2wHwSVyvmCLGc+g66xFTm9ohTbPiRGRcP1UU=";
   };
   yhwh-el = {
     owner = "new-human-shell";
@@ -27,10 +27,10 @@
     rev = "d57ba1191287ddd6a9a74f3c2cf4b7e5f3839a98";
     hash = "sha256-HZ9eehlzTM5vg8onurFVGI7yNTE3QiVaqXzyFfS0x1Y=";
   };
-  yhwh-gtk = {
+  yhwh-nemo = {
     owner = "new-human-shell";
-    rev = "229f3923e0b4a370451d66e42034fb139c8bc8a4";
-    hash = "sha256-8zd67392MiHuiTZi937v4hU4t/hlJ5r+8ArAEWYvkTw=";
+    rev = "70a921377242f2d6c31ad3fe44ac1881d0de8e02";
+    hash = "sha256-NwSXQaXaEqnPkBKbGzhbkdDj1DzXdGuunWrVgYtJR8k=";
   };
   yhwh-three = {
     rev = "bae6d916c042637933d2137222df793a2cadf816";

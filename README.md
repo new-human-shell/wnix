@@ -26,10 +26,8 @@ access to clone the private workspace into `src/root-enterprise`.
 Set `NIXPKGS` or `ROOT_ENTERPRISE` to use other local checkouts.
 `make pull` fast-forwards the source checkouts.
 Set `WNIX_YHWH_SOURCES` to a directory of sibling
-modular YHWH checkouts to build against local code. A development image
-includes copies of those public app sources so the installer can also use
-them. QDE uses a private source repository. Build its optional Nix package
-with `WNIX_YHWH_SOURCES` pointed at the parent of an authorized checkout.
+YHWH checkouts to build against local code. A development image includes
+copies of those public sources so the installer can also use them.
 When advancing Nixpkgs for a release, refresh the installed
 configuration's pin with `nix flake update nixpkgs --flake path:./template`.
 
@@ -76,8 +74,8 @@ settings live in `configuration.nix`, and desktop, package, god, and personal
 repository choices live in `selections.nix`. Run `make check` to evaluate the
 configuration and `make` to switch.
 
-When updating an existing overlay, select `yhwh-gtk` for the GTK workspace in
-`selections.nix`.
+Set `wnix.desktop = "yhwh-cinnamon"` in `selections.nix` to start YHWH
+Cinnamon from LightDM. The session includes YHWH Nemo as its file manager.
 
 If you entered personal GitHub repositories, run `wnix-get-personal` to clone
 them under `~/src/<owner>/<repo>`. Git uses your own GitHub credentials for

@@ -9,7 +9,7 @@ PageFrame {
 
     readonly property var desktops: [
         { value: "cinnamon", name: "Cinnamon", detail: "A familiar desktop with a panel, menu, and windows." },
-        { value: "benammon", name: "Benammon", detail: "The Root Enterprise Cinnamon variant, featuring YHWH." },
+        { value: "yhwh-cinnamon", name: "YHWH Cinnamon", detail: "YHWH in the Cinnamon desktop, with YHWH Nemo for files." },
         { value: "plasma", name: "KDE Plasma 6", detail: "A configurable KDE desktop, also used on this live ISO." },
         { value: "gnome", name: "GNOME", detail: "A workspace-first desktop with the Activities overview." },
         { value: "xfce", name: "Xfce", detail: "A lightweight desktop with traditional panels." },

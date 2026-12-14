@@ -67,7 +67,7 @@ in
   # };
 
   dconf.settings."org/cinnamon/desktop/background" = lib.mkIf
-    (builtins.elem osConfig.wnix.desktop [ "cinnamon" "benammon" ]) {
+    (osConfig.wnix.desktop == "cinnamon") {
       picture-uri = "file://${../etc/wallpapers/sinai.png}";
       picture-options = "zoom";
     };

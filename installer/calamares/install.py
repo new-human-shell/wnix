@@ -28,7 +28,7 @@ def github_url(value):
 
 def read_selections(gs):
     desktop = gs.value("wnix_desktop") or "cinnamon"
-    if desktop not in ("none", "cinnamon", "benammon", "plasma", "gnome", "xfce"):
+    if desktop not in ("none", "cinnamon", "yhwh-cinnamon", "plasma", "gnome", "xfce"):
         raise RuntimeError("Choose a supported desktop.")
 
     packages = json.loads(gs.value("wnix_packages") or "[]")

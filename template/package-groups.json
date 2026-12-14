@@ -1,6 +1,6 @@
 [
-  {"name": "YHWH’s Strongly Encouraged Family", "packages": ["yhwh", "yhwh-el", "yhwh-shaddai", "yhwh-three", "yhwh-baal", "yhwh-benammon", "yhwh-gtk", "yhwh-obsidian"]},
-  {"name": "Root Enterprise", "packages": ["root-exec", "lord", "grug", "vision", "noelf", "root-man", "radicalize", "root-assure-env", "root-repos.the-third-mountain.yhwh-benammon"]},
+  {"name": "YHWH’s Strongly Encouraged Family", "packages": ["yhwh", "yhwh-el", "yhwh-shaddai", "yhwh-three", "yhwh-baal", "yhwh-obsidian"]},
+  {"name": "Root Enterprise", "packages": ["root-exec", "lord", "grug", "vision", "noelf", "root-man", "radicalize", "root-assure-env"]},
   {"name": "Net stuff", "packages": ["wget", "curl", "nmap", "openssh", "socat", "sshfs", "openvpn", "tcpdump", "arp-scan", "net-tools", "tailscale", "expressvpn", "mullvad-vpn", "tor", "torsocks", "tor-browser", "rclone", "fuse3", "avahi", "msmtp", "mailutils"]},
   {"name": "Things to put things in", "packages": ["file", "unzip", "zip", "p7zip", "rsync", "cpio", "pigz", "qpdf", "dos2unix", "btrfs-progs", "e2fsprogs", "dosfstools", "cryptsetup", "efibootmgr"]},
   {"name": "Terminal habitat", "packages": ["vim-full", "tmux", "ranger", "ripgrep", "jq", "tree", "which", "ghostty", "bat", "highlight", "glow", "rlwrap", "ueberzugpp", "w3m", "enlightenment.terminology", "lsix", "gnome-terminal", "nushell", "yazi"]},

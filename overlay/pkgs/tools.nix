@@ -47,7 +47,7 @@
         --replace-quiet "https://github.com/thedynamiclinker/YHWH " "https://github.com/yhwhs-sacred-landfill/yhwh-monolith "
 
       substituteInPlace lib/bash/completions/yhwh.bash \
-        --replace-fail yhwh-sinammon yhwh-gtk
+        --replace-fail ' yhwh-sinammon' ""
     '';
 
     nativeBuildInputs = [ makeWrapper ];

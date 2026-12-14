@@ -57,29 +57,21 @@ in
     src = yhwhSource "yhwh-el";
   };
 
-  yhwh-qde = final.callPackage ./pkgs/yhwh-qde.nix {
-    src = let qde = workingSource "yhwh-qde"; in
-      if qde != null then qde
-      else throw "wnix: set WNIX_YHWH_SOURCES to an authorized yhwh-qde checkout's parent.";
-  };
-
   yhwh-obsidian = final.callPackage ./pkgs/yhwh-obsidian.nix {
     src = yhwhSource "yhwh-obsidian";
   };
 
-  yhwh-gtk = final.callPackage ./pkgs/yhwh-gtk.nix {
-    src = yhwhSource "yhwh-gtk";
+  yhwh-nemo = import "${yhwhSource "yhwh-nemo"}/default.nix" {
+    pkgs = final;
   };
 
-  yhwh-benammon = final.callPackage ./pkgs/benammon.nix {
-    YHWH = final.yhwh-el;
-    src = yhwhSource "yhwh-benammon";
+  yhwh-cinnamon = import "${yhwhSource "yhwh-cinnamon"}/default.nix" {
+    pkgs = final;
+    nemo = final.yhwh-nemo;
   };
 
-  # Old installed configurations can select the modular equivalents.
+  # Older configurations use the uppercase launcher name.
   YHWH = final.yhwh;
-  benammon = final.yhwh-benammon;
-  binnamon = final.yhwh-benammon;
 
   noelf = final.callPackage ./pkgs/noelf.nix {
     src = source "worse-is-better" "noelf"

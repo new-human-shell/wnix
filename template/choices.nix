@@ -3,7 +3,7 @@
 let
   inherit (lib) mkIf mkMerge mkOption types;
   cfg = config.wnix;
-  cinnamon = builtins.elem cfg.desktop [ "cinnamon" "benammon" ];
+  cinnamon = builtins.elem cfg.desktop [ "cinnamon" "yhwh-cinnamon" ];
   graphical = cfg.desktop != "none";
 
   pythonFoundry = python: python.withPackages (ps: with ps; [
@@ -62,7 +62,7 @@ in
 {
   options.wnix = {
     desktop = mkOption {
-      type = types.enum [ "none" "cinnamon" "benammon" "plasma" "gnome" "xfce" ];
+      type = types.enum [ "none" "cinnamon" "yhwh-cinnamon" "plasma" "gnome" "xfce" ];
       default = "none";
       description = "Desktop session and corresponding login manager.";
     };
@@ -117,14 +117,10 @@ in
     (mkIf cinnamon {
       services.xserver.desktopManager.cinnamon.enable = true;
       services.displayManager.defaultSession = lib.mkDefault
-        (if cfg.desktop == "benammon" then "binnamon-session" else "cinnamon");
+        cfg.desktop;
     })
-    (mkIf (cfg.desktop == "benammon") {
-      services.displayManager.sessionPackages = [ pkgs.yhwh-benammon ];
-      programs.dconf.profiles.binnamon = { };
-    })
-    (mkIf (builtins.elem "yhwh-qde" cfg.packages) {
-      services.displayManager.sessionPackages = [ pkgs.yhwh-qde ];
+    (mkIf (cfg.desktop == "yhwh-cinnamon") {
+      services.displayManager.sessionPackages = [ pkgs.yhwh-cinnamon ];
     })
     (mkIf (cfg.desktop == "plasma") {
       services.desktopManager.plasma6.enable = true;

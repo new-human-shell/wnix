@@ -1,7 +1,7 @@
 { ... }:
 {
   wnix = {
-    # none, cinnamon, benammon, plasma, gnome, or xfce
+    # none, cinnamon, yhwh-cinnamon, plasma, gnome, or xfce
     desktop = "none";
     # Pick attribute names from package-groups.json or use nix search nixpkgs.
     packages = [ ];
