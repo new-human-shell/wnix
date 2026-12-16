@@ -2,7 +2,7 @@
 
 let
   graphical = config.services.desktopManager.plasma6.enable;
-  installer = pkgs.callPackage ./installer/package.nix { inherit graphical; };
+  installer = pkgs.callPackage ./installer/package.nix { inherit graphical; liveMedia = true; };
   logo = pkgs.callPackage ./installer/logo.nix { };
   splash = name: background: accent:
     pkgs.runCommand "wnix-${name}.png" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''

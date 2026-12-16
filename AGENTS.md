@@ -15,6 +15,13 @@ system with Nix. Keep the installed system close to NixOS, with the
 `wnix` identity and separate EFI loader and GRUB paths. Test shared ESP
 behavior on a disposable virtual disk.
 
+On running UEFI systems, keep disks with mounted partitions visible for
+manual installation to an idle sibling. Protect mounted filesystems,
+swap and open mappings. Offer a mounted ESP only for reuse without
+formatting. Filter empty devices by capacity. Keep Calamares' live-media
+cleanup off the host. Test with `python3 -m unittest discover -s tests`
+and two disposable NVMe disks, one holding the running root.
+
 Keep the generated machine configuration editable in `/etc/nixos`.
 Clone an optional GitHub configuration repository to the path chosen
 inside the target system. Let the installer build the generated system

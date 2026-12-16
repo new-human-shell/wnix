@@ -64,6 +64,7 @@ from pathlib import Path
 
 sys.path.insert(0, "@support@")
 import ark_support as ark
+import host_storage
 """),
     ("      ./hardware-configuration.nix\n", "      ./hardware-configuration.nix\n      ./ark/ark-system.nix\n"),
     ("""  # Use the systemd-boot EFI boot loader.
@@ -85,6 +86,9 @@ import ark_support as ark
      'version = "@release@"'),
     ('["pkexec", "nixos-generate-config", "--root", root_mount_point]',
      '["nixos-generate-config", "--root", root_mount_point, "--dir", "/etc/nixos"]'),
+    ('    if htxt_fixed != htxt:',
+     '''    htxt_fixed = host_storage.target_swap(htxt_fixed, gs.value("partitions"))
+    if htxt_fixed != htxt:'''),
     ('"/run/current-system/sw/share/systemd/kbd-model-map"', '"@modelMap@"'),
     ('["pkexec", "loadkeys", gs.value("keyboardVConsoleKeymap").strip()]',
      '["loadkeys", "--parse", gs.value("keyboardVConsoleKeymap").strip()]'),
@@ -112,6 +116,7 @@ def run():
         )
         if libcalamares.job.configuration.get("preflight", False):
             ark.check_remote(repository)
+            host_storage.verify()
             return None
         if libcalamares.job.configuration.get("checkout", False):
             root = Path(gs.value("rootMountPoint")).resolve(strict=True)

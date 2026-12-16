@@ -1,0 +1,299 @@
+--- a/src/modules/partition/core/DeviceList.cpp
++++ b/src/modules/partition/core/DeviceList.cpp
+@@ -9,6 +9,7 @@
+  */
+ 
+ #include "DeviceList.h"
++#include "core/PartUtils.h"
+ 
+ #include "partition/PartitionIterator.h"
+ #include "utils/Logger.h"
+@@ -157,7 +158,7 @@
+     cDebug() << "Removing unsuitable devices:" << devices.count() << "candidates.";
+ 
+     bool writableOnly = ( which == DeviceType::WritableOnly );
+-    // Remove the device which contains / from the list
++    // The host installer can reuse an idle partition beside / on EFI systems.
+     for ( DeviceList::iterator it = devices.begin(); it != devices.end(); )
+     {
+         if ( !( *it ) )
+@@ -165,6 +166,16 @@
+             cDebug() << Logger::SubEntry << "Skipping nullptr device";
+             it = removeInAllModes( devices, it );
+         }
++        else if ( ( *it )->capacity() <= 0 )
++        {
++            cDebug() << Logger::SubEntry << "Removing device without media" << it;
++            it = removeInAllModes( devices, it );
++        }
++        else if ( writableOnly && !PartUtils::canPartition( *it ) )
++        {
++            cDebug() << Logger::SubEntry << "Skipping unavailable host device" << it;
++            it = removeInAllModes( devices, it );
++        }
+         else if ( isZRam( *it ) )
+         {
+             cDebug() << Logger::SubEntry << "Removing zram" << it;
+@@ -175,7 +186,8 @@
+             cDebug() << Logger::SubEntry << "Removing floppy disk" << it;
+             it = removeInAllModes( devices, it );
+         }
+-        else if ( writableOnly && hasRootPartition( *it ) )
++        else if ( writableOnly && hasRootPartition( *it )
++                  && !( PartUtils::hostInstall() && PartUtils::isEfiSystem() ) )
+         {
+             cDebug() << Logger::SubEntry << "Removing device with root filesystem (/) on it" << it;
+             it = removeInSafeMode( devices, it );
+--- a/src/modules/partition/core/PartUtils.cpp
++++ b/src/modules/partition/core/PartUtils.cpp
+@@ -29,6 +29,8 @@
+ #include <kpmcore/core/device.h>
+ #include <kpmcore/core/partition.h>
+ 
++#include <QJsonDocument>
++#include <QJsonObject>
+ #include <QProcess>
+ #include <QTemporaryDir>
+ 
+@@ -42,6 +44,60 @@
+ namespace PartUtils
+ {
+ 
++bool
++hostInstall()
++{
++    return qEnvironmentVariableIsSet( "WNIX_HOST_STORAGE" );
++}
++
++// The launcher records the kernel's device tree, including holders such as
++// open LUKS mappings. Treat devices added after that scan as unavailable.
++static QJsonObject
++hostNode( const QString& path )
++{
++    static const auto storage = QJsonDocument::fromJson( qgetenv( "WNIX_HOST_STORAGE" ) ).object();
++    return storage.value( path ).toObject();
++}
++
++bool
++canPartition( const Device* device )
++{
++    return !hostInstall() || hostNode( device->deviceNode() ).value( "canPartition" ).toBool();
++}
++
++bool
++inUse( const Partition* partition )
++{
++    return hostInstall() && !isPartitionFreeSpace( partition ) && !isPartitionNew( partition )
++        && ( partition->isMounted() || partition->mountPoint() == "/"
++             || hostNode( partition->partitionPath() ).value( "busy" ).toBool( true ) );
++}
++
++bool
++inUse( Device* device )
++{
++    if ( !hostInstall() )
++    {
++        return false;
++    }
++    using Calamares::Partition::PartitionIterator;
++    for ( auto it = PartitionIterator::begin( device ); it != PartitionIterator::end( device ); ++it )
++    {
++        if ( inUse( *it ) )
++        {
++            return true;
++        }
++    }
++    return hostNode( device->deviceNode() ).value( "busy" ).toBool( true );
++}
++
++bool
++sharedEsp( const Partition* partition )
++{
++    return isEfiSystem() && partition->isMounted() && isEfiBootable( partition )
++        && isEfiFilesystemSuitableType( partition );
++}
++
+ QString
+ convenienceName( const Partition* const candidate )
+ {
+--- a/src/modules/partition/core/PartUtils.h
++++ b/src/modules/partition/core/PartUtils.h
+@@ -22,6 +22,7 @@
+ // Qt
+ #include <QString>
+ 
++class Device;
+ class DeviceModel;
+ class Partition;
+ namespace Logger
+@@ -32,6 +33,12 @@
+ namespace PartUtils
+ {
+ 
++bool hostInstall();
++bool canPartition( const Device* device );
++bool inUse( const Partition* partition );
++bool inUse( Device* device );
++bool sharedEsp( const Partition* partition );
++
+ /**
+  * @brief Provides a nice human-readable name for @p candidate
+  *
+--- a/src/modules/partition/core/PartitionCoreModule.cpp
++++ b/src/modules/partition/core/PartitionCoreModule.cpp
+@@ -400,7 +400,7 @@
+ PartitionCoreModule::createPartitionTable( Device* device, PartitionTable::TableType type )
+ {
+     auto* deviceInfo = infoForDevice( device );
+-    if ( deviceInfo )
++    if ( deviceInfo && !PartUtils::inUse( device ) )
+     {
+         // Creating a partition table wipes all the disk, so there is no need to
+         // keep previous changes
+@@ -674,7 +674,8 @@
+ 
+     for ( const auto* info : m_deviceInfos )
+     {
+-        if ( info->isDirty() )
++        // ClearMountsJob also closes unrelated live mappers and disables swap.
++        if ( !PartUtils::hostInstall() && info->isDirty() )
+         {
+             auto* job = new ClearMountsJob( info->device.data() );
+             job->setMapperExceptions( essentialMounts );
+@@ -831,7 +832,10 @@
+         devices.append( device );
+     }
+ 
+-    QList< Partition* > efiSystemPartitions = Calamares::Partition::findPartitions( devices, PartUtils::isEfiBootable );
++    QList< Partition* > efiSystemPartitions = Calamares::Partition::findPartitions(
++        devices, []( const Partition* p ) {
++            return PartUtils::inUse( p ) ? PartUtils::sharedEsp( p ) : PartUtils::isEfiBootable( p );
++        } );
+ 
+     if ( efiSystemPartitions.isEmpty() )
+     {
+--- a/src/modules/partition/core/PartitionModel.cpp
++++ b/src/modules/partition/core/PartitionModel.cpp
+@@ -13,6 +13,7 @@
+ #include "core/ColorUtils.h"
+ #include "core/KPMHelpers.h"
+ #include "core/PartitionInfo.h"
++#include "core/PartUtils.h"
+ #include "core/SizeUtils.h"
+ 
+ #include "partition/FileSystem.h"
+@@ -156,6 +157,10 @@
+             {
+                 return tr( "Free Space", "@title" );
+             }
++            else if ( PartUtils::inUse( partition ) )
++            {
++                return tr( "%1 (in use)" ).arg( partition->partitionPath() );
++            }
+             else
+             {
+                 return isPartitionNew( partition ) ? tr( "New Partition", "@title" ) : partition->partitionPath();
+--- a/src/modules/partition/gui/ChoicePage.cpp
++++ b/src/modules/partition/gui/ChoicePage.cpp
+@@ -493,6 +493,11 @@
+ void
+ ChoicePage::applyActionChoice( InstallChoice choice )
+ {
++    if ( choice != InstallChoice::Manual && choice != InstallChoice::NoChoice && PartUtils::inUse( selectedDevice() ) )
++    {
++        m_config->setInstallChoice( InstallChoice::NoChoice );
++        return;
++    }
+     cDebug() << "InstallChoice" << choice << Config::installChoiceNames().find( choice );
+     m_beforePartitionBarsView->selectionModel()->disconnect( SIGNAL( currentRowChanged( QModelIndex, QModelIndex ) ) );
+     auto priorSelection = m_beforePartitionBarsView->selectionModel()->currentIndex();
+@@ -1399,6 +1404,17 @@
+ #endif
+ #endif
+ 
++    if ( PartUtils::inUse( currentDevice ) )
++    {
++        force_uncheck( m_grp, m_eraseButton );
++        force_uncheck( m_grp, m_replaceButton );
++        force_uncheck( m_grp, m_alongsideButton );
++        m_messageLabel->setText( tr( "This drive is in use. Choose an unused partition in Manual partitioning." ) );
++        m_messageLabel->show();
++        return;
++    }
++    m_messageLabel->hide();
++
+     if ( atLeastOneCanBeReplaced )
+     {
+         m_replaceButton->show();
+--- a/src/modules/partition/gui/PartitionPage.cpp
++++ b/src/modules/partition/gui/PartitionPage.cpp
+@@ -166,6 +166,11 @@
+         // TODO: See if LVM PVs can be edited in Calamares
+         allow_edit = !isFree && !isExtended;
+         allow_delete = !isFree && !isInVG && !hasChildren;
++        if ( PartUtils::inUse( partition ) )
++        {
++            allow_edit = PartUtils::sharedEsp( partition );
++            allow_delete = false;
++        }
+     }
+ 
+     if ( m_ui->deviceComboBox->currentIndex() >= 0 )
+@@ -182,7 +187,7 @@
+         }
+         else if ( device->type() != Device::Type::LVM_Device )
+         {
+-            allow_create_table = true;
++            allow_create_table = !PartUtils::inUse( device );
+ 
+             if ( device->type() == Device::Type::SoftwareRAID_Device
+                  && static_cast< SoftwareRAID* >( device )->status() == SoftwareRAID::Status::Inactive )
+@@ -430,6 +435,31 @@
+     Partition* partition = model->partitionForIndex( index );
+     Q_ASSERT( partition );
+ 
++    if ( PartUtils::inUse( partition ) )
++    {
++        // A mounted ESP may be mounted again at the target, never edited.
++        if ( !PartUtils::sharedEsp( partition ) )
++        {
++            return;
++        }
++        const auto esp = Calamares::JobQueue::instance()->globalStorage()->value( "efiSystemPartition" ).toString();
++        auto* selected = m_core->findPartitionByMountPoint( esp );
++        if ( selected && selected != partition )
++        {
++            QMessageBox::information( this, tr( "EFI system partition" ),
++                                      tr( "Remove the existing assignment for %1 first." ).arg( esp ) );
++            return;
++        }
++        const auto prompt = selected ? tr( "Stop using %1 for this installation?" ).arg( partition->partitionPath() )
++            : tr( "Use %1 as %2 for this installation without formatting it?" ).arg( partition->partitionPath(), esp );
++        if ( QMessageBox::question( this, tr( "EFI system partition" ), prompt ) == QMessageBox::Yes )
++        {
++            PartitionInfo::setMountPoint( partition, selected ? QString() : esp );
++            m_core->refreshPartition( model->device(), partition );
++        }
++        return;
++    }
++
+     if ( Calamares::Partition::isPartitionNew( partition ) )
+     {
+         updatePartitionToCreate( model->device(), partition );
+--- a/src/modules/partition/tests/CMakeLists.txt
++++ b/src/modules/partition/tests/CMakeLists.txt
+@@ -62,8 +62,12 @@
+ 
+ calamares_add_test(
+     partitiondevicestest
+-    SOURCES DevicesTests.cpp ${PartitionModule_SOURCE_DIR}/core/DeviceList.cpp
+-    LIBRARIES calamares::kpmcore
++    SOURCES
++        DevicesTests.cpp
++        ${PartitionModule_basic_SRC}
++        ${PartitionModule_SOURCE_DIR}/core/DeviceList.cpp
++        ${PartitionModule_SOURCE_DIR}/core/DeviceModel.cpp
++    LIBRARIES calamares::kpmcore Calamares::calamaresui
+     DEFINITIONS ${_partition_defs}
+ )
+ 

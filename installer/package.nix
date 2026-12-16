@@ -33,6 +33,7 @@
   calamares,
   calamares-nixos-extensions,
   graphical ? true,
+  liveMedia ? false,
 }:
 
 let
@@ -48,6 +49,7 @@ let
 
   support = runCommand "ark-support" { } ''
     mkdir -p "$out"
+    cp ${./calamares/host_storage.py} "$out/host_storage.py"
     substitute ${./ark_support.py} "$out/ark_support.py" \
       --replace-fail @source@ ${source} \
       --replace-fail @git@ ${lib.getExe gitMinimal}
@@ -67,6 +69,10 @@ let
     '' + builtins.readFile ./install.sh;
   };
 
+  arkCalamares = calamares.overrideAttrs (old: {
+    patches = old.patches ++ [ ./calamares/host-partitions.patch ];
+  });
+
   extensions = calamares-nixos-extensions.overrideAttrs (old: {
     nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ python3 ];
     postInstall = (old.postInstall or "") + ''
@@ -84,6 +90,10 @@ let
       cp ${./calamares/repository.conf} "$settings/modules/repository.conf"
       cp ${./calamares/preflight.conf} "$settings/modules/preflight.conf"
       cp ${./calamares/checkout.conf} "$settings/modules/checkout.conf"
+      ${lib.optionalString (!liveMedia) ''
+        # Keep volume group management on the bootable installer.
+        printf '\nlvm: { enable: false }\n' >> "$settings/modules/partition.conf"
+      ''}
       cp ${./calamares/repository.qml} "$branding/notesqml@repository.qml"
       cp ${logo} "$branding/ark.png"
       cp ${./wnix-installer.svg} "$branding/wnix-installer.svg"
@@ -107,7 +117,13 @@ let
       exec 9>/run/lock/wnix-install.lock
       flock -n 9 || { printf '%s\n' 'Another Ark session is open.' >&2; exit 1; }
       cd /
-      exec ${lib.getExe calamares} --xdg-config "$@"
+      ${if liveMedia then ''
+        unset WNIX_HOST_STORAGE
+      '' else ''
+        WNIX_HOST_STORAGE=$(${lib.getExe python3} ${support}/host_storage.py)
+        export WNIX_HOST_STORAGE
+      ''}
+      exec ${lib.getExe arkCalamares} --xdg-config "$@"
     '';
   };
 

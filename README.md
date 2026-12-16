@@ -59,6 +59,18 @@ The graphical installer uses polkit's `pkexec` wrapper and the KPMCore
 system service, which NixOS can enable via `security.polkit.enablePkexecWrapper`
 and `programs.partition-manager.enable`.
 
+On a running UEFI system, choose **Manual partitioning** to install beside
+the current system. Run `sudo lsblk -p -o NAME,SIZE,FSTYPE,MOUNTPOINTS`
+to match the path in the picker to the intended disk. Select an unmounted
+partition and use **Edit** to assign it to `/`. An unmounted partition
+can still contain data. Formatting it erases that data.
+
+Ark marks mounted partitions, active swap and open mappings **in use**.
+To share the mounted EFI system partition, select it, click **Edit** and
+confirm reuse at `/boot` without formatting. If you change the disks or
+mounts while Ark is open, restart it to scan again. Boot the ISO for
+volume group management or to replace the running system.
+
 ## After installation
 
 Ark installs the generated NixOS configuration in `/etc/nixos` and includes
