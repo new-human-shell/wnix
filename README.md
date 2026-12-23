@@ -43,7 +43,13 @@ a smaller image containing just Wnix console and the independent ix installer.
 
 1. Boot the image in a VM or write it to a spare **whole USB device** after
    checking its model and size. Writing the image erases that USB device.
-   Select **Install Wnix** in the UEFI menu.
+   In the firmware boot menu choose the UEFI USB device. In GRUB choose
+   **Install Wnix**. At `Self-test requested, please wait...`, Wnix reads
+   the entire live filesystem from USB to verify its checksum. This can
+   take several minutes. The next prompt is `Desktop [1]`.
+   If the display goes blank after GRUB, reboot and choose **Install Wnix
+   (basic graphics)** to keep the firmware display mode with `nomodeset`.
+   This choice only affects the live installer.
 2. Choose a system. **Wnix Cinnamon** gives you a graphical desktop.
    Press Enter to keep Nix as your preferred package manager or select
    pacman or Gentoo. Choose a login name and enter a password twice.
@@ -105,7 +111,7 @@ The installer copies its live filesystem to RAM and closes the temporary
 ```grub
 menuentry 'Wnix installer' {
     search --no-floppy --label --set=root EFI
-    linux /EFI/WnixInstaller/vmlinuz-linux cryptdevice=PARTLABEL=Desktop:wnix_iso img_dev=/dev/mapper/wnix_iso img_loop=/wnix.iso archisobasedir=arch copytoram=y checksum=y systemd.firstboot=no systemd.wants=xp-live@tty1.service quiet
+    linux /EFI/WnixInstaller/vmlinuz-linux cryptdevice=PARTLABEL=Desktop:wnix_iso img_dev=/dev/mapper/wnix_iso img_loop=/wnix.iso archisobasedir=arch copytoram=y checksum=y systemd.firstboot=no systemd.wants=xp-live@tty1.service loglevel=4 console=tty1
     initrd /EFI/WnixInstaller/initramfs-linux.img
 }
 ```

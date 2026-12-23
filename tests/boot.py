@@ -53,6 +53,8 @@ def install(vm):
     vm.expect_exact("Serial installer")
     vm.expect_exact("automatically in")
     vm.send("\x1b[B\r")
+    vm.expect_exact("Self-test requested, please wait...")
+    vm.expect_exact("Checksum is OK, continue booting.")
     answer(vm, "Desktop [1]", "2" if cinnamon else "")
     answer(vm, "Package manager [1]", {"nix": "", "pacman": "2", "emerge": "3"}[manager])
     if cinnamon:
