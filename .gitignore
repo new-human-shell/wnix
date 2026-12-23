@@ -1,6 +1,0 @@
-/src/
-/.src.*/
-/result
-/result-*
-*.iso
-__pycache__/
