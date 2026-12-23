@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+top=$PWD
+ix=$top/vendor/ix
+xp=$top/vendor/xp
+scratch=$top/build
+profile=$scratch/profile
+export LC_ALL=C
+export PYTHONDONTWRITEBYTECODE=1
+[[ $(uname -m) == x86_64 && $EUID != 0 ]] || {
+    echo 'Build as an ordinary user on x86-64 Arch Linux or Omarchy.' >&2
+    exit 1
+}
+[[ $top != *[[:space:]]* ]] || { echo 'Choose a path without spaces.' >&2; exit 1; }
+# Rootless archiso maps the live system's uid range to the builder's subuids.
+clean_work() {
+    if [[ -d $scratch/work ]]; then
+        unshare --map-auto --map-root-user -- rm -rf -- "$scratch/work"
+    fi
+}
+if [[ $1 == clean ]]; then
+    clean_work
+    rm -rf -- "$profile" "$scratch/out" wnix.iso wnix.iso.sha256
+    make -C "$ix" clean conveniences
+    exit
+fi
+for cmd in musl-gcc gcc make flex bison bc git curl cpio xz zstd python3 patch \
+        cryptsetup readelf grub-mkstandalone mkarchiso mksquashfs xorriso newuidmap; do
+    command -v "$cmd" >/dev/null || { echo "Missing build tool: $cmd" >&2; exit 1; }
+done
+unshare --map-auto --map-root-user -- true
+# No ambient workspace profile, user credentials or sibling xp checkout.
+make -C "$ix" conveniences XP="$xp"
+root=$ix/mnt
+cp -a system/bin system/etc "$root/"
+"$xp/libexec/xp-mkcrypt-initrd" "$root" "$root/lib/ix/crypt-initrd"
+"$xp/libexec/xp-deploy" --check-source "$root" --encrypted
+[[ $(wc -l < "$root/etc/ix-ports") == 12 ]]
+for command in lord wnix-pkg wnix-packages codex wifi nix; do
+    [[ -L $root/bin/$command || -x $root/bin/$command ]] || { echo "Missing $command" >&2; exit 1; }
+done
+if [[ $1 == root ]]; then exit; fi
+clean_work
+rm -rf -- "$profile" "$scratch/out"
+mkdir -p "$scratch/cache" "$scratch/out"
+cp -a iso "$profile"
+sed -i "/^Architecture/a CacheDir = $scratch/cache" "$profile/pacman.conf"
+live=$profile/airootfs
+# mkarchiso drops executable bits on loose airootfs files. Unpack inside
+# the image via a pacman hook so the ix tree keeps permissions and hardlinks.
+mkdir -p "$live/opt"
+payload=$scratch/payload
+rm -rf -- "$payload"
+mkdir -p "$payload/opt/xp"
+cp -a --reflink=auto "$root" "$payload/opt/ix"
+cp -a "$xp"/{bin,libexec,gui} "$payload/opt/xp/"
+find "$payload/opt" -name __pycache__ -type d -prune -exec rm -rf {} +
+install -Dm755 live/wnix-install "$payload/usr/local/bin/wnix-install"
+ln -s /opt/xp/bin/xp "$payload/usr/local/bin/xp"
+tar --owner=0 --group=0 -C "$payload" -cf "$live/opt/wnix.tar" opt usr
+rm -rf -- "$payload"
+mkarchiso -w "$scratch/work" -o "$scratch/out" "$profile"
+# PostTransaction hook failures can be nonfatal to pacman.
+sfs=$scratch/work/iso/arch/x86_64/airootfs.sfs
+unsquashfs -ll "$sfs" opt/ix/init opt/ix/bin/lord usr/local/bin/wnix-install > "$scratch/modes"
+for path in opt/ix/init opt/ix/bin/lord usr/local/bin/wnix-install; do
+    grep -Eq "^-rwx.*squashfs-root/$path$" "$scratch/modes" || {
+        echo "Missing executable on live image: $path" >&2
+        exit 1
+    }
+done
+images=("$scratch"/out/wnix-*.iso)
+[[ ${#images[@]} == 1 && -s ${images[0]} ]]
+xorriso -indev "${images[0]}" -report_el_torito plain 2>&1 | grep -F UEFI
+clean_work
+mv -fT "${images[0]}" wnix.iso
+sha256sum wnix.iso | tee wnix.iso.sha256

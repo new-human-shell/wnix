@@ -1,0 +1,9 @@
+#!/bin/sh
+# Wnix builds use only the tracked ix profile.
+set -eu
+mkdir -p "$1/etc"
+cp etc/profile "$1/etc/profile"
+if [ -d "$1/src/ix" ]; then
+    mkdir -p "$1/src/ix/etc"
+    cp etc/profile "$1/src/ix/etc/profile"
+fi

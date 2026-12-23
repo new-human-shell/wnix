@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# No live radio, downloads, sign-ins or personal profiles in these checks.
+set -euo pipefail
+lord=$(realpath "$(dirname "$0")/../bin/lord")
+sandbox=$(mktemp -d)
+trap 'rm -rf "$sandbox"' EXIT
+export HOME="$sandbox/home" PATH="$sandbox:/usr/bin:/bin"
+mkdir "$HOME"
+
+cat > "$sandbox/wifi" <<'STUB'
+#!/bin/sh
+case "$1" in
+    scan)
+        printf '%s\t%s\t%s\t%s\t%s\n' \
+            a 2462 -30 '[WPA2-PSK-CCMP][ESS]' 'Blue Garden' \
+            b 2462 -30 '[WPA2-PSK-CCMP][ESS]' 'Blue Garden' \
+            c 2462 -40 '[ESS]' 'Guest' \
+            d 2412 -42 '[WPA2-PSK-CCMP][ESS]' 'Other\x20cafe' ;;
+    *) printf '%s <%s>\n' "$1" "$2" ;;
+esac
+STUB
+cat > "$sandbox/codex" <<'STUB'
+#!/bin/sh
+case "$*" in
+  'login status'|'auth status') exit "${STATUS:-1}" ;;
+  *) echo "$*"; exit "${LOGIN:-0}" ;;
+esac
+STUB
+cat > "$sandbox/curl" <<'STUB'
+#!/bin/sh
+while [ "$1" != -o ]; do shift; done
+echo bad >"$2"
+STUB
+cat > "$sandbox/toybox" <<'STUB'
+#!/bin/sh
+exec "$@"
+STUB
+chmod +x "$sandbox"/{wifi,codex,curl,toybox}
+cp "$sandbox/codex" "$sandbox/claude"
+
+grep -q 'join <Blue Garden>' < <("$lord" wifi <<<1)
+grep -q 'join <Other cafe>' < <("$lord" wifi <<<2)
+grep -q 'hidden <Garden 2>' < <("$lord" wifi <<<$'h\nGarden 2')
+if "$lord" wifi <<<3 >/dev/null 2>&1; then exit 1; fi
+grep -q 'login --device-auth' < <("$lord" connect <<<1)
+grep -q 'auth login' < <("$lord" connect claude </dev/null)
+if LOGIN=1 "$lord" connect codex </dev/null >/dev/null 2>&1; then exit 1; fi
+if STATUS=0 "$lord" connect codex </dev/null | grep -q 'login --device-auth'; then exit 1; fi
+
+# Keep vendor CLIs outside PATH for the simulated first install.
+rm "$sandbox/claude"
+for tool in mkdir mktemp chmod mv rm sha256sum; do
+    ln -s "$(command -v "$tool")" "$sandbox/$tool"
+done
+if PATH="$sandbox" "$lord" connect claude <<<y >"$sandbox/log" 2>&1; then exit 1; fi
+grep -q 'checksum mismatch' "$sandbox/log"
+test -z "$(ls -A "$HOME/.local/bin")"
+printf 'lord checks passed\n'

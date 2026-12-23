@@ -1,0 +1,20 @@
+#!/bin/sh
+
+boot() {
+  exec qemu-system-x86_64 -L /lib -cpu max -accel tcg,thread=single \
+    -m "${RAM:-2048}" -display none -monitor none -no-reboot \
+    -chardev stdio,id=c,signal=off -serial chardev:c \
+    -nic "${NIC:-user,model=e1000}" -device virtio-rng-pci "$@"
+}
+
+root=${1:-mnt}
+if [ "$root" = "$0" ]; then root=mnt; fi
+if [ "$#" -le 1 ] && [ -f "$root" ]; then
+  boot -boot d -cdrom "$root"
+elif [ "$#" -le 1 ] && [ -f "$root/boot/linux" ] && [ -f "$root/boot/initrd" ]; then
+  boot -bios qboot.rom -kernel "$root/boot/linux" -initrd "$root/boot/initrd" \
+    -append 'console=ttyS0 quiet mac80211_hwsim.radios=0'
+else
+  echo 'usage: ix [mnt|file.iso]' >&2
+  exit 1
+fi

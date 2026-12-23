@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -r "$tmp"' EXIT
+# Keep this test independent of /etc and never invoke the real package manager.
+sed -e "s|^catalog=.*|catalog=$PWD/etc/wnix/catalog.txt|" \
+    -e "s|/bin/wnix-pkg|$tmp/pkg|" bin/wnix-packages > "$tmp/packages"
+printf '%s\n' '#!/bin/sh' 'printf "%s\\n" "$@"' > "$tmp/pkg"
+chmod +x "$tmp/pkg"
+if [ -n "${TOYBOX:-}" ]; then
+    ln -s "$(realpath "$TOYBOX")" "$tmp/awk"
+    PATH=$tmp:$PATH
+fi
+catalog() { "${TEST_SHELL:-/bin/sh}" "$tmp/packages" "$@"; }
+awk -F '|' '
+    NR == 1 { if ($1 !~ /^# /) exit 1; next }
+    NF != 5 || seen[$1]++ || $1 !~ /^[a-zA-Z0-9_+.-]+$/ {exit 1}
+    $2 !~ /^(source|nix|connect)$/ || $3 !~ /^(recipe|script|-)$/ {exit 1}
+    $4 != "-" && $4 !~ /^https:\/\// {exit 1}
+    $3 == "recipe" {recipes++}
+    END {if (recipes < 400) exit 1}
+' etc/wnix/catalog.txt
+catalog | grep -q 'lord packages install fzf'
+catalog 'aGenT' | grep -q 'pi-coding-agent'
+catalog '.*' | grep -q 'No matches'
+catalog show codex | grep -q 'lord connect codex'
+catalog show claude | grep -q 'lord connect claude'
+catalog fork omawrite | grep -q 'github.com/omacom/omawrite/fork'
+catalog show omarchy-agent-resume | grep -q '/bin/omarchy-agent-resume'
+catalog fork omarchy-agent-skills-link | grep -q 'github.com/omacom/omarchy/fork'
+catalog show herdr | grep -q 'pkgbuilds/herdr'
+catalog nix > "$tmp/nix"
+while IFS='|' read -r name _; do
+    grep -q "^  $name " "$tmp/nix"
+    [ "$(catalog install "$name")" = "$(printf 'install\nnixpkgs#%s' "$name")" ]
+done < tests/catalog-tools
+for bad in 'omawrite' 'missing' '--help' '../fzf' 'fzf#other' 'fzf; true' ''; do
+    if catalog install "$bad" >/dev/null 2>&1; then
+        echo "Unexpected install of $bad" >&2
+        exit 1
+    fi
+done
+echo 'Offline package catalog checks passed'

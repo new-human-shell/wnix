@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+# Refresh scripts even when the compiled Limine tools are cached. On a
+# seeded rebuild the running ix already contains the installer's source.
+app=${IX_XP:-src/tree}
+if [ -x src/build ] && [ -z "${IX_XP:-}" ]; then app=/lib/xp; fi
+mkdir -p "$DESTDIR/lib/xp"
+cp -R "$app/bin" "$app/libexec" "$app/gui" "$DESTDIR/lib/xp/"
+find "$DESTDIR/lib/xp" -name __pycache__ -type d -prune -exec rm -rf {} +
+cp "$app/bin/xp" "$DESTDIR/bin/xp"
+
+# A second ix needs the recipes and a map of the files already here.
+out=$DESTDIR/src/ix
+mkdir -p "$out/src"
+cp -R "$IX/bin" "$IX/logos" "$IX/sources.sha256" "$IX/Makefile" "$out/"
+cp "$IX/src/Makefile" "$out/src/"
+printf '%s\n' $ports > "$DESTDIR/etc/ix-ports"
+for port in $ports; do
+    here=$IX/src/$port
+    next=$out/src/$port
+    mkdir -p "$next/seed/tree"
+    for f in "$here"/*; do
+        case ${f##*/} in src|seed) continue;; esac
+        cp -a "$f" "$next/"
+    done
+    awk -v name="$port" '$1 == name {print $2; exit}' "$IX/logos" > "$next/seed/url"
+    cp copy "$next/seed/build"
+    (cd "$here/src/root"
+        find . -type f ! -path './etc/*' > "$next/seed/tree/files"
+        find . ! -type f -o -path './etc/*' | cpio -o -H newc > "$next/seed/tree/dirs"
+    )
+done

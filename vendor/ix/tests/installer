@@ -1,0 +1,81 @@
+#!/bin/sh
+# Exercise the real goal parser, stage and xp port with disposable package roots.
+set -eu
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/ix/src" "$tmp/xp/bin" "$tmp/xp/libexec" "$tmp/xp/gui"
+cp -R bin etc logos Makefile "$tmp/ix/"
+cp src/Makefile "$tmp/ix/src/"
+cp ../xp/Makefile "$tmp/xp/"
+cp src/sys/xp/install src/sys/xp/copy "$tmp/"
+cd "$tmp/ix"
+unset XP XP_SOURCE UI DISPLAY WAYLAND_DISPLAY ISO
+for level in tiny network universal conveniences; do
+    make plan "$level" > "$tmp/plan"
+    awk 'NF && $1 !~ /^#/ {print}' logos | head -n "${#level}" | cmp - "$tmp/plan"
+done
+for action in installer iso; do
+    if make tiny "$action" 2>"$tmp/error"; then exit 1; fi
+    grep -q conveniences "$tmp/error"
+done
+awk '{print $1}' "$tmp/plan" > "$tmp/names"
+while read -r name url rest; do
+    dir=src/$name
+    mkdir -p "$dir/src"
+    ln -s ../../Makefile "$dir/Makefile"
+    if [ "$name" = sys/xp ]; then
+        cp "$tmp/install" "$tmp/copy" "$dir/"
+    else
+        echo "$url" > "$dir/src/url"
+    fi
+    mkdir -p "$dir/src/root/bin" "$dir/src/root/etc"
+done < "$tmp/plan"
+echo ca > src/sys/cert/src/root/etc/cert.pem
+cp bin/goals src/sys/codex/src/root/bin/codex
+cat > ../xp/libexec/xp-deploy <<'CHECK'
+#!/bin/sh
+set -eu
+test "$1" = --check-source
+if flock -n -x "$2/.." true; then echo 'installer stage left unlocked' >&2; exit 1; fi
+cmp "$2/etc/ix-ports" "$2/../../names"
+cmp "$2/bin/xp" "$(dirname "$0")/../bin/xp"
+CHECK
+cat > ../xp/bin/xp <<'LAUNCH'
+#!/bin/sh
+set -eu
+test "$2" = "$(realpath ../ix/mnt)"
+echo "$1" > ../interface
+LAUNCH
+chmod +x ../xp/bin/xp ../xp/libexec/xp-deploy
+# No Docker, sudo or disk access. Verify the media builder's input and output.
+cat > ../xp/media <<'MEDIA'
+iso:
+	@test "$(XP_SOURCE)" = "$(IX)/mnt"
+	@mkdir -p "$(dir $(ISO))"
+	@cp "$(XP_SOURCE)/etc/ix-ports" "$(ISO)"
+MEDIA
+sed -i '/^iso:/,$d' ../xp/Makefile
+cat ../xp/media >> ../xp/Makefile
+make installer
+test "$(cat ../interface)" = tui
+if make installer UI=boot 2>"$tmp/error"; then exit 1; fi
+grep -q UI=tui "$tmp/error"
+echo '# changed since last stage' >> ../xp/bin/xp
+make -C ../xp installer UI=gui
+test "$(cat ../interface)" = gui
+cmp ../xp/bin/xp mnt/lib/xp/bin/xp
+test ! -e src/sys/xp/src/tree
+make iso
+cmp ../names build/ix.iso
+test ! -e mnt/boot/initrd
+mv ../xp "$tmp/another xp"
+make installer XP="$tmp/another xp" UI=tui
+cp -R "$tmp/another xp" src/sys/xp/src/tree
+awk '$1 == "sys/xp" {print $2}' logos > src/sys/xp/src/url
+make iso ISO=build/other.iso
+cmp ../names build/other.iso
+make clean
+test ! -e build/ix.iso
+test -e build/other.iso
+echo 'Installer dispatch and package order passed'

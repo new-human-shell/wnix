@@ -1,0 +1,29 @@
+#!/bin/sh
+# A disposable chroot. The caller is root inside the user namespace.
+set -eu
+[ "$(id -u)" != 0 ] || { echo "Run as a regular user, without sudo." >&2; exit 1; }
+cd "${1:?usage: enter ROOT [COMMAND ...]}"
+shift
+[ "$#" -gt 0 ] || set -- /init shell
+exec unshare -Urmpf --kill-child --propagation private sh -eu -c '
+  mount -t tmpfs -o nosuid,nodev tmpfs tmp
+  mkdir tmp/upper tmp/work tmp/root
+  mount -t overlay -o userxattr,lowerdir=.,upperdir=tmp/upper,workdir=tmp/work overlay tmp/root
+  cd tmp/root
+  mount -t proc -o nosuid,nodev,noexec proc proc
+  mkdir dev/pts
+  for n in null zero full random urandom tty; do
+    touch "dev/$n"
+    mount --bind "/dev/$n" "dev/$n"
+  done
+  mount -t devpts -o newinstance,ptmxmode=0666,mode=0600 devpts dev/pts
+  ln -s pts/ptmx dev/ptmx
+  ln -s /proc/self/fd dev/fd
+  ln -s fd/0 dev/stdin
+  ln -s fd/1 dev/stdout
+  ln -s fd/2 dev/stderr
+  cp --remove-destination /etc/resolv.conf etc/resolv.conf
+  # Resolve the host tool before setting PATH for the guest.
+  exec env -i USER=root LOGNAME=root HOME=/root SHELL=/bin/sh TERM="${TERM:-xterm-256color}" \
+    PATH=/bin "$(command -v unshare)" --root . --wd /root "$@"
+' ix "$@"

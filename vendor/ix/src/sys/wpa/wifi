@@ -1,0 +1,122 @@
+#!/bin/sh
+# WPA2-Personal with a transient per-radio control socket.
+umask 077
+die() { echo "wifi: $*" >&2; exit 1; }
+usage() { echo "wifi [-i wlan0] [scan | join SSID | hidden SSID | status | down]"; }
+ctrl() { wpa_cli -p "$dir" -i "$dev" "$@"; }
+active() { ctrl ping 2>/dev/null | grep -q PONG; }
+stop() {
+  if [ -f "$dir/pid" ]; then
+    pid=$(cat "$dir/pid")
+    if [ "$(cat /proc/"$pid"/comm 2>/dev/null)" = dhcp ]; then
+      kill "$pid" 2>/dev/null
+    fi
+    rm -f "$dir/pid"
+  fi
+  if active; then
+    ctrl terminate >/dev/null
+    sleep 1
+  fi
+  if [ -f "$dir/ip" ]; then
+    interface="$dev" /etc/wifi-lease deconfig
+  fi
+}
+start() {
+  ifconfig "$dev" up || die "cannot bring up $dev. Check rfkill and firmware."
+  wpa_supplicant -B -D nl80211 -i "$dev" -C "$dir" "$@" ||
+    die "could not start wpa_supplicant on $dev"
+}
+
+if [ ! -d /sys/class/net ]; then
+  usage
+  echo "Boot ix to configure a wireless interface." >&2
+  case "$1" in ""|/bin/wifi|help|-h|--help) exit 0 ;; esac
+  exit 1
+fi
+argc=$#
+if [ "$1" = -i ]; then
+  [ "$#" -ge 2 ] || die "missing interface"
+  dev=$2
+  argc=$((argc-2))
+  shift 2
+else
+  dev=
+  for path in $(ls /sys/class/net); do
+    if [ -e "/sys/class/net/$path/phy80211" ]; then
+      dev=$path
+      break
+    fi
+  done
+fi
+op=$1
+[ "$op" = /bin/wifi ] && op=
+if [ -z "$op" ] || [ "$op" = help ] || [ "$op" = -h ] || [ "$op" = --help ]; then
+  usage
+  for path in $(ls /sys/class/net); do
+    if [ -e "/sys/class/net/$path/phy80211" ]; then
+      echo "$path"
+    fi
+  done
+  exit 0
+fi
+valid=no
+if [ "$op" = join ] || [ "$op" = hidden ]; then
+  [ "$argc" -eq 2 ] || die "quote the SSID. Wait for the password prompt."
+  valid=yes
+fi
+if [ "$op" = scan ] || [ "$op" = status ] || [ "$op" = down ]; then
+  [ "$argc" -eq 1 ] || die "unexpected argument"
+  valid=yes
+fi
+if [ "$valid" = no ]; then
+  usage
+  exit 1
+fi
+echo "$dev" | grep -Eq '^[a-zA-Z0-9_][.a-zA-Z0-9_-]*$' ||
+  die "no wireless interface. Check driver, firmware and rfkill."
+[ -e "/sys/class/net/$dev/phy80211" ] || die "no wireless device named $dev"
+dir=/tmp/ix-wifi-$dev
+mkdir -p "$dir" || exit 1
+if [ "$op" = down ]; then
+    stop
+    ifconfig "$dev" down
+    exit $?
+fi
+if [ "$op" = status ]; then
+    if active; then ctrl status; fi
+    ifconfig "$dev"
+    exit $?
+fi
+if [ "$op" = scan ]; then
+    active || start
+    ctrl scan >/dev/null || die "scan failed"
+    sleep 5
+    ctrl scan_results
+    exit $?
+fi
+conf=$(mktemp "$dir/key.XXXXXX") || exit 1
+trap 'rm -f "$conf"; exit 1' INT TERM HUP
+wifi-key "$2" "$op" >"$conf" || {
+  rm -f "$conf"
+  exit 1
+}
+stop
+ifconfig "$dev" up || { rm -f "$conf"; die "could not bring up $dev"; }
+wpa_supplicant -B -D nl80211 -i "$dev" -C "$dir" -c "$conf"
+rc=$?
+rm -f "$conf"
+[ "$rc" -eq 0 ] || die "could not start wpa_supplicant"
+echo "Associating on $dev..."
+n=0
+until ctrl status | grep -q '^wpa_state=COMPLETED'; do
+  n=$((n+1))
+  if [ "$n" -gt 30 ]; then
+    stop
+    die "association failed. Check SSID, WPA2 password and signal."
+  fi
+  sleep 1
+done
+echo "WPA2 connected on $dev"
+dhcp -n -i "$dev" -p "$dir/pid" -s /etc/wifi-lease
+[ -s "$dir/ip" ] || die "associated but no DHCP lease"
+echo "$dev $(cat "$dir/ip")"

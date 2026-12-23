@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Boot the raw USB image, install to a disposable GPT disk, and boot ix.
+
+Usage: tests/iso [build/ix.iso]
+Requires Python with pexpect, qemu-system-x86_64 and an x86-64 OVMF pair.
+Set OVMF_CODE and OVMF_VARS to override QEMU's bundled firmware.
+"""
+import os
+import re
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+import pexpect
+
+
+def boot(*devices):
+    vm = pexpect.spawn("qemu-system-x86_64", [
+        "-machine", "q35,accel=kvm:tcg", "-cpu", "max", "-m", "3072",
+        "-display", "none", "-monitor", "none", "-no-reboot",
+        # Forward Ctrl+C to Codex instead of interrupting QEMU.
+        "-chardev", "stdio,id=tty,signal=off", "-serial", "chardev:tty",
+        "-drive", "if=pflash,format=raw,readonly=on,file=code.fd",
+        "-drive", "if=pflash,format=raw,file=vars.fd",
+        "-drive", "if=virtio,format=raw,file=disk.raw", "-device", "virtio-rng-pci",
+        "-nic", "user,model=e1000", *devices,
+    ], timeout=180, echo=False, encoding="utf8", codec_errors="replace")
+    if os.getenv("VERBOSE"):
+        vm.logfile_read = sys.stdout
+    return vm
+
+
+def answer(vm, prompt, text=""):
+    vm.expect_exact(prompt)
+    vm.sendline(text)
+
+
+def live_shell(vm):
+    answer(vm, "or type shell:", "shell")
+    vm.expect_exact("# ")
+
+
+def check(vm, command):
+    vm.sendline(command + ' && echo PASS || echo FAIL')
+    vm.expect(r"\n(PASS|FAIL)\r")
+    if vm.match[1] != "PASS":
+        raise RuntimeError(vm.before)
+    vm.expect_exact("# ")
+
+
+def install(vm):
+    for label in ("graphical installer", "text installer", "serial text installer"):
+        vm.expect_exact(f"xp ({label})")
+    vm.send("\x1b[B\x1b[B\r")
+    answer(vm, "Root partition device")
+    print("USB booted to the xp text installer", flush=True)
+    live_shell(vm)
+    # All partitioning, formatting and firmware commands run inside the guest.
+    check(vm, r"printf 'label: gpt\nsize=128M,type=U\nsize=3G\n+\n' | sfdisk /dev/vda")
+    check(vm, "udevadm settle && mkfs.fat -F32 /dev/vda1 && mount /dev/vda1 /mnt")
+    check(vm, "mkdir -p /mnt/EFI/nixos /mnt/EFI/wnix /mnt/EFI/BOOT /mnt/loader/entries")
+    check(vm, "echo original | tee /mnt/EFI/nixos/nixos.efi /mnt/EFI/wnix/wnix.efi "
+              "/mnt/EFI/BOOT/BOOTX64.EFI /mnt/loader/entries/other.conf && "
+              "sha256sum /mnt/EFI/*/* /mnt/loader/entries/* >/tmp/before && umount /mnt")
+    check(vm, "printf test | cryptsetup luksFormat -q --pbkdf pbkdf2 --iter-time 100 /dev/vda3 -")
+    check(vm, "printf test | cryptsetup open /dev/vda3 keep --key-file -")
+    check(vm, "mkfs.ext4 -q /dev/mapper/keep && mount /dev/mapper/keep /mnt && "
+              "echo retained >/mnt/marker && umount /mnt && cryptsetup close keep")
+    vm.sendline("efibootmgr")
+    vm.expect(r"BootOrder: ([0-9A-Fa-f,]+)\r")
+    order = vm.match[1]
+    answer(vm, "# ", "exit")
+
+    answer(vm, "Root partition device", "/dev/vda2")
+    answer(vm, "EFI System Partition device:", "/dev/vda1")
+    vm.expect(r"(\d+)\. Erase the partition and format it as ext4")
+    answer(vm, "How should xp prepare", vm.match[1])
+    answer(vm, "Keep the existing files", "y")
+    answer(vm, "Existing LUKS data partition", "/dev/vda3")
+    answer(vm, "Mount at", "/home/jason/Desktop")
+    answer(vm, "Existing LUKS data partition")
+    answer(vm, "Type ERASE /dev/vda2", "ERASE /dev/vda2")
+    vm.expect_exact("ix installed.")
+    live_shell(vm)
+    check(vm, "mount /dev/vda1 /mnt && sha256sum -c /tmp/before && "
+              "test -s /mnt/EFI/ix/ix.efi && grep -Fx 'efi /EFI/ix/ix.efi' "
+              "/mnt/loader/entries/ix.conf && umount /mnt")
+    vm.sendline("efibootmgr")
+    vm.expect(r"BootOrder: " + order + r",([0-9A-Fa-f]{4})\r")
+    number = vm.match[1]
+    vm.expect_exact(f"Boot{number}* ix\t")
+    vm.expect_exact(r"\EFI\ix\ix.efi")
+    vm.expect_exact("# ")
+    check(vm, "efibootmgr -n " + number)
+    print("ESP and boot order preserved, booting the new ix entry once", flush=True)
+    vm.sendline("sync && reboot -f")
+    vm.expect(pexpect.EOF)
+
+
+def verify(vm, ports):
+    # Limine positions each character separately over serial.
+    vm.expect(r"(?:\x1b\[[0-9;]+[Hm])*".join(map(re.escape, "ix (serial)")))
+    vm.send("\x1b[B\r")
+    answer(vm, "Enter passphrase for /dev/vda3:", "test")
+    vm.expect(r"Lease of [0-9.]+ obtained")
+    vm.expect_exact("Sign in with Device Code")
+    print("Wired DHCP succeeded and Codex opened its sign-in screen", flush=True)
+    # Wait until the terminal finishes drawing the menu and enables input.
+    vm.expect_exact("\x1b[?2026l")
+    vm.sendcontrol("c")
+    if vm.expect_exact(["ix # ", pexpect.TIMEOUT], timeout=3):
+        vm.sendcontrol("c")
+        vm.expect_exact("ix # ", timeout=10)
+    vm.sendline("cat /home/jason/Desktop/marker /etc/ix-ports && codex --version")
+    vm.expect_exact("\nretained\r")
+    vm.expect(r"\n(codex-cli [0-9.]+)\r")
+    if vm.before.split() != ports:
+        raise RuntimeError("Installed /etc/ix-ports differs from logos: " + vm.before)
+    version = vm.match[1]
+    vm.sendline("xp --help")
+    vm.expect_exact("xp boot ESP_MOUNT")
+    vm.sendline("codex sandbox -- /bin/sh -c 'echo sandbox-ok'")
+    vm.expect_exact("\nsandbox-ok\r")
+    print(f"Installed disk booted with existing LUKS data, {len(ports)} ports and {version}")
+
+
+def main():
+    image = Path(sys.argv[1] if len(sys.argv) > 1 else "build/ix.iso").resolve(strict=True)
+    if not image.is_file():
+        sys.exit("Expected a regular ISO file")
+    logos = Path(__file__).resolve().parents[1] / "logos"
+    ports = [line.split()[0] for line in logos.read_text().splitlines()
+             if line.split("#")[0].strip()][:len("conveniences")]
+    qemu = shutil.which("qemu-system-x86_64") or sys.exit("Install qemu-system-x86_64")
+    share = Path(qemu).resolve().parents[1] / "share/qemu"
+    code = Path(os.environ.get("OVMF_CODE", share / "edk2-x86_64-code.fd")).resolve(strict=True)
+    nvram = Path(os.environ.get("OVMF_VARS", share / "edk2-i386-vars.fd")).resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix="ix-test-") as work:
+        os.chdir(work)
+        Path("usb.iso").symlink_to(image)
+        Path("code.fd").symlink_to(code)
+        shutil.copyfile(nvram, "vars.fd")
+        with open("disk.raw", "xb") as disk:
+            disk.truncate(4 * 1024**3)
+        with boot("-device", "qemu-xhci", "-drive", "if=none,id=usb,format=raw,readonly=on,file=usb.iso",
+                  "-device", "usb-storage,drive=usb,bootindex=1") as vm:
+            install(vm)
+        with boot() as vm:
+            verify(vm, ports)
+
+
+if __name__ == "__main__":
+    main()

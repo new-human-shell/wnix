@@ -1,0 +1,52 @@
+#!/bin/sh
+set -eu
+url=$(awk -v port="$1" '$1 == port {print $2; exit}' "$IX/logos")
+case $url in https://*|http://*|file://*) ;; *) echo "$1 needs a URL in logos" >&2; exit 1;; esac
+
+# A local xp checkout is staged directly. Leave any cached clone alone.
+if [ "$1" = sys/xp ] && [ -n "${IX_XP:-}" ]; then
+    mkdir -p src
+    exit
+fi
+
+if [ -f src/url ] && [ "$(cat src/url)" = "$url" ]; then
+    [ "$2" = update ] || exit 0
+    if [ -d src/tree/.git ]; then
+        git -C src/tree pull --ff-only
+        rm -rf src/root
+        exit
+    fi
+fi
+
+echo "get $1"
+if [ "$2" = get ] && [ -f seed/url ] && [ "$(cat seed/url)" = "$url" ]; then
+    rm -rf src
+    cp -R seed src
+    exit
+fi
+mkdir -p src
+tmp=$(mktemp -d src/.get.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+tree=$tmp/tree
+if [ "$1" = sys/xp ]; then
+    git clone -q --depth 1 "$url" "$tree"
+else
+    digest=$(awk -v p="$1" '$2 == p { print $1 }' "$IX/sources.sha256")
+    [ -n "$digest" ] || { echo "Missing hash for $1" >&2; exit 1; }
+    curl -fsSL --proto '=https' --retry 2 "$url" -o "$tmp/file"
+    printf '%s  %s\n' "$digest" "$tmp/file" | sha256sum -c -
+    mkdir "$tree"
+    if tar tf "$tmp/file" >/dev/null 2>&1; then
+        tar xf "$tmp/file" -C "$tree"
+    elif unzip -tq "$tmp/file" >/dev/null 2>&1; then
+        unzip -q "$tmp/file" -d "$tree"
+    else
+        mv "$tmp/file" "$tree/.download"
+    fi
+    set -- "$tree"/*
+    if [ "$#" = 1 ] && [ -d "$1" ]; then tree=$1; fi
+fi
+
+rm -rf src/*
+mv "$tree" src/tree
+printf '%s\n' "$url" > src/url

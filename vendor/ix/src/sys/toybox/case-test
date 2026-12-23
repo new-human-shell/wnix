@@ -1,0 +1,14 @@
+#!/bin/sh
+# The matched length belongs to the word, which can be longer or shorter than the pattern.
+for word in /dev/mapper/ix-root /dev/mapper/ix-rooted /dev/mapper/ix- \
+            /dev/mapper/ix-12345678-1234-1234-1234-123456789abc /dev/mapper/other \
+            root=PARTUUID=12345678-1234-1234-1234-123456789abc rootfstype=ext4 \
+            console=ttyS0 console=ttyS12; do
+  case "$word" in
+    /dev/mapper/ix-root) echo root ;;
+    /dev/mapper/ix-*) echo data ;;
+    root=*) echo device ;;
+    console=ttyS[0-9]) echo serial ;;
+    *) echo other ;;
+  esac
+done

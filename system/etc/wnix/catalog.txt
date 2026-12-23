@@ -1,0 +1,508 @@
+# https://github.com/omacom/omarchy-pkgs/tree/9b8d20717d293b07f54408d9f6fee78bae3f2d46/pkgbuilds
+1password|source|recipe|https://1password.com|Password manager and secure wallet
+1password-beta|source|recipe|https://1password.com|Password manager and secure wallet
+1password-cli|source|recipe|https://app-updates.agilebits.com/product_history/CLI2|1Password command line tool
+acer-aspire-14-ai-firmware|source|recipe|https://www.acer.com/us-en/support/product-support/A14-11M|Audio DSP, compute DSP and GPU firmware for the Acer Aspire 14 AI
+acer-aspire-16-ai-audio|source|recipe|https://github.com/omacom/omarchy-pkgs|Speaker and microphone topology for the Acer Aspire 16 AI (A16-11M)
+acer-aspire-16-ai-firmware|source|recipe|https://www.acer.com/us-en/support/product-support/A16-11M|Audio DSP, compute DSP, GPU and video firmware for the Acer Aspire 16 AI
+acer-spin-7-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU and modem firmware for the Acer Spin 7 SP714-61NA
+acer-swift-14-ai-firmware|source|recipe|https://www.acer.com/us-en/support/product-support/SF14-11|Audio DSP, compute DSP and GPU firmware for the Acer Swift 14 AI
+acer-swift-14-go-pro-ai-firmware|source|recipe|https://www.acer.com/us-en/support/product-support/SFA14-11|Audio DSP, compute DSP, GPU and video firmware for the Acer Swift 14 Go Pro AI
+acer-swift-go-14-firmware|source|recipe|https://www.acer.com/us-en/support/product-support/SFG14-01|Audio DSP, compute DSP and GPU firmware for the Acer Swift Go 14
+acer-swift-spin-14-ai-firmware|source|recipe|https://www.acer.com/us-en/support/product-support/SFSP14-Q51T|Audio DSP and compute DSP firmware for the Acer Swift Spin 14 AI
+aether|source|recipe|https://github.com/omacom/aether|Desktop theming application - extract colors from wallpapers and apply cohesive themes
+alsa-ucm-conf|source|recipe|https://alsa-project.org|ALSA Use Case Manager configuration (and topologies), upstream's master for the Snapdragon X2 profiles
+alsa-ucm-conf-aurora|source|recipe|https://github.com/aurora-silicon/alsa-ucm-conf-asahi|Aurora Apple Silicon ALSA profiles including J700
+amp-cli|source|recipe|https://ampcode.com|Amp, the frontier coding agent, in your terminal
+amp-desktop-bin|source|recipe|https://ampcode.com|Amp, the frontier coding agent, as a desktop app
+anduril-bluechip-support|source|recipe|https://github.com/omacom/omarchy-pkgs|Hardware support for the Anduril BlueChip not yet carried upstream
+antigravity|source|recipe|https://antigravity.google/product/antigravity-2|Google Antigravity 2.0 agent-first desktop app
+antigravity-cli|source|recipe|https://github.com/google-antigravity/antigravity-cli|Google Antigravity CLI (agy), a terminal coding agent
+apple-bcm-firmware-fetcher|source|recipe|https://wiki.t2linux.org/guides/wifi-bluetooth|Fetches Wi-Fi and Bluetooth firmware for T2 Macs from the on-disk macOS volume (t2linux firmware.sh, method 4 only)
+apple-t2-audio-config|source|recipe|https://github.com/kaiT2en/KaiT2en-Fedora|ALSA UCM configuration for the t2bce audio driver on Apple T2 Macs
+aquamarine|source|recipe|-|a very light linux rendering backend library
+asdcontrol|source|recipe|https://github.com/omakasui/asdcontrol|Control brightness on Apple Displays connected via USB-C
+asus-proart-p14-audio|source|recipe|-|Cirrus CS35L56 speaker amplifier firmware and tuning for the ASUS ProArt N1x laptops
+asus-proart-pz13-audio|source|recipe|https://github.com/omacom/omarchy-pkgs|Speaker and microphone topology for the ASUS ProArt PZ13 (HT5306QA)
+asus-proart-pz13-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/43841/SOCPackage_forWebSite_Qualcomm_Z_V1.311.7800.0_43841_1.exe|Audio DSP, compute DSP and GPU firmware for the ASUS ProArt PZ13
+asus-proart-pz14-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/52286/SOCPackage_forWebSite_Qualcomm_Z_V1.309.4500.0_52286.exe|Audio DSP and compute DSP firmware for the ASUS ProArt PZ14
+asus-v400-aio-vm441qa-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/All-In-One/Image/Driver/DriverPackage/52327/SOCPackage_forWebSite_CC_Qualcomm_F_V1.301.8600.0_52327.exe|Audio DSP, compute DSP, GPU and video firmware for the ASUS V400 AiO VM441QA
+asus-v400-aio-vm471qa-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/All-In-One/Image/Driver/DriverPackage/52327/SOCPackage_forWebSite_CC_Qualcomm_F_V1.301.8600.0_52327.exe|Audio DSP, compute DSP, GPU and video firmware for the ASUS V400 AiO VM471QA
+asus-vivobook-16-firmware|source|recipe|-|Audio DSP, compute DSP and GPU firmware for the ASUS Vivobook 16
+asus-vivobook-s14-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/50069/SOCPackage_forWebSite_Qualcomm_Z_V1.311.8800.0_50069.exe|Audio DSP, compute DSP and GPU firmware for the ASUS Vivobook S 14
+asus-vivobook-s14-flip-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/51031/SOCPackage_forWebSite_Qualcomm_Z_V1.305.9300.0_51031.exe|Audio DSP, compute DSP, GPU and video firmware for the ASUS Vivobook S14 Flip TP5408QA
+asus-vivobook-s14-s5408qa-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/51016/SOCPackage_forWebSite_Qualcomm_Z_V1.304.9300.0_51016.exe|Audio DSP, compute DSP, GPU and video firmware for the ASUS Vivobook S14 S5408QA
+asus-vivobook-s15-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/43699/SOCPackage_forWebSite_Qualcomm_Z_V1.318.7800.0_43699_1.exe|Audio DSP, compute DSP, GPU and video firmware for the ASUS Vivobook S 15
+asus-vivobook-s16-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/50069/SOCPackage_forWebSite_Qualcomm_Z_V1.311.8800.0_50069.exe|Audio DSP, compute DSP, GPU and video firmware for the ASUS Vivobook S 16
+asus-vivobook-s16-flip-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/51031/SOCPackage_forWebSite_Qualcomm_Z_V1.305.9300.0_51031.exe|Audio DSP, compute DSP, GPU and video firmware for the ASUS Vivobook S16 Flip TP5608QA
+asus-vivobook-s16-s3607na-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/48976/SOCPackage_forWebSite_Qualcomm_Z_V1.309.4500.0_48976.exe|Audio DSP and compute DSP firmware for the ASUS Vivobook S16 S3607NA
+asus-vivobook-s16-s5608qa-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/51016/SOCPackage_forWebSite_Qualcomm_Z_V1.304.9300.0_51016.exe|Audio DSP, compute DSP, GPU and video firmware for the ASUS Vivobook S16 S5608QA
+asus-zenbook-14-ux3480qa-audio|source|recipe|https://github.com/omacom/omarchy-pkgs|UCM profile and WirePlumber volume config for the ASUS Zenbook 14 UX3480QA
+asus-zenbook-14-ux3480qa-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/50883/SOCPackage_forWebSite_Qualcomm_Z_V1.304.9300.0_50883.exe|Audio DSP, compute DSP, GPU and video firmware for the ASUS Zenbook 14 UX3480QA
+asus-zenbook-a14-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/48168/SOCPackage_forWebSite_Qualcomm_Z_V1.312.8100.0_48168.exe|Audio DSP, compute DSP and GPU firmware for the ASUS Zenbook A14 and Zenbook 14 (2026)
+asus-zenbook-a14-ux3407na-audio|source|recipe|https://github.com/omacom/omarchy-pkgs|AudioReach topology with WCD9378 headphone jack for the ASUS Zenbook A14 UX3407NA
+asus-zenbook-a14-ux3407na-firmware|source|recipe|https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/51123/SOCPackage_forWebSite_Qualcomm_Z_V1.315.4500.0_51123.exe|Audio DSP, compute DSP and video firmware for the ASUS Zenbook A14 UX3407NA
+asus-zenbook-a14-ux3407na-support|source|recipe|https://github.com/omacom/omarchy-pkgs|Hardware support for the ASUS Zenbook A14 (UX3407NA) not yet carried upstream
+asus-zenbook-a16-audio|source|recipe|https://github.com/omacom/omarchy-pkgs|AudioReach topology and UCM profile for the ASUS Zenbook A16 (UX3607OA)
+asus-zenbook-a16-firmware|source|recipe|-|DSP, video and Wi-Fi firmware for the ASUS Zenbook A16 (UX3607OA)
+asus-zenbook-a16-support|source|recipe|https://github.com/omacom/omarchy-pkgs|Hardware support for the ASUS Zenbook A16 (UX3607OA) not yet carried upstream
+ath12k-board-fallback|source|recipe|https://github.com/omacom/omarchy-pkgs|Board data for Qualcomm Wi-Fi cards linux-firmware does not list yet, from their card family's record
+aura|source|recipe|https://github.com/aurora-silicon/aura|Aurora Silicon bootloader for Apple Silicon
+aurora-audio|source|recipe|https://github.com/aurora-silicon/asahi-audio|Aurora Apple Silicon PipeWire/WirePlumber DSP profiles including M3/M4/M5 and J700
+aurora-bless|source|recipe|https://github.com/aurora-silicon/aurora-bless|Aurora Apple Silicon startup-volume selector with Neo NVRAM support
+aurora-fwextract|source|recipe|https://github.com/asahi-alarm/asahi-alarm-installer|Apple Silicon firmware extractor
+aurora-scripts|source|recipe|https://github.com/asahi-alarm/asahi-scripts|Apple Silicon maintenance scripts: update-m1n1, firmware and initramfs hooks
+aurora-touchid-rearm|source|recipe|https://github.com/aurora-silicon/aurora-sep-userspace|Re-arms Touch ID on Apple Silicon after a password authentication
+aurora-userpages|source|recipe|https://github.com/omacom/linux-aurora|Run programs with 4K userspace pages on the Aurora kernel
+avd-fw|source|recipe|https://github.com/aurora-silicon/avd-fw|Open replacement firmware for the Apple Video Decoder (AVD) on Apple Silicon
+bambustudio-bin|source|recipe|https://github.com/bambulab/BambuStudio|PC Software for BambuLab's 3D printers
+bankstown|source|recipe|https://github.com/chadmed/bankstown|A barebones bass enhancer LV2 plugin
+basecamp-cli|source|recipe|https://github.com/basecamp/basecamp-cli|CLI for Basecamp project management
+bat|nix|-|https://github.com/sharkdp/bat|Read source with syntax highlighting and Git annotations
+bitwarden|source|recipe|https://bitwarden.com|A secure and free password manager for all of your devices
+box64|source|recipe|https://github.com/ptitSeb/box64|Linux userspace x86_64 emulator with native library wrapping
+brave-bin|source|recipe|https://brave.com|Web browser that blocks ads and trackers by default (binary release)
+brave-origin-bin|source|recipe|https://brave.com/origin/download|The minimalist browser from the makers of Brave (binary release).
+brcmfmac-awdl-dkms|source|recipe|https://github.com/netmojo-systems/omdrop-awdl|AWDL (AirDrop link layer) support for Apple Broadcom Wi-Fi (BCM4378, BCM4387, BCM4388): DKMS module and root helpers
+btop|nix|recipe|https://github.com/aristocratos/btop|Watch CPU, memory, disks and network
+buzz|source|recipe|https://github.com/block/buzz|Workspace where humans and AI agents build together, on a Nostr relay you own
+cards|source|recipe|https://github.com/omacom/cards|Klondike solitaire in four card series, one drawn in the Omarchy theme
+checkmate|source|recipe|https://github.com/omacom/checkmate|Native 3D chess with original piece sets, local multiplayer, and a computer opponent
+chromium|source|recipe|https://www.chromium.org/Home|A web browser built for speed, simplicity, and security
+claude-code|connect|recipe|https://code.claude.com|Claude Code, Anthropic's agentic coding tool for the terminal
+claude-desktop|source|recipe|https://claude.ai|Official Claude desktop app with Claude Code
+cliamp|source|recipe|https://github.com/bjarneo/cliamp|A retro terminal music player inspired by Winamp 2.x
+cloudflare-cli|source|recipe|https://github.com/cloudflare/cf|The Cloudflare CLI (cf)
+collie-bin|source|recipe|https://github.com/AltanS/collie|Phone web UI for the AI agents running in your terminal, served over Tailscale (official binary release)
+crush-bin|source|recipe|https://charm.land/crush|Crush, Charm's terminal coding agent
+cua-driver-bin|source|recipe|https://github.com/trycua/cua|Computer-use driver for native GUI apps: accessibility-tree snapshots and input injection
+cua-hyprland-plugin|source|recipe|https://github.com/trycua/cua|Cua input candidate for reviewed profile omarchy-edge-20261111-abi
+cursor-bin|source|recipe|https://grok.com/product/build|Grok Build, the AI code editor formerly called Cursor
+cursor-cli|source|recipe|https://cursor.com/cli|Cursor Agent, the terminal coding agent from Cursor
+dbxcli-bin|source|recipe|-|A command line client for Dropbox built using the Go SDK
+deepseek-dsh|source|recipe|https://github.com/deepseek-ai/deepseek-harness|DeepSeek Harness (dsh), DeepSeek's terminal coding agent
+dell-inspiron-14-3420-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP and GPU firmware for the Dell Inspiron 14 3420
+dell-inspiron-14-5441-firmware|source|recipe|https://dl.dell.com/FOLDER15092611M/1/Qualcomm-Chipset-Driver_10WKV_WINARM64_2.1.0.26_A14.EXE|Audio DSP, compute DSP, GPU and video firmware for the Dell Inspiron 14 5441
+dell-inspiron-14-plus-7441-firmware|source|recipe|https://dl.dell.com/FOLDER15092611M/1/Qualcomm-Chipset-Driver_10WKV_WINARM64_2.1.0.26_A14.EXE|Audio DSP, compute DSP, GPU and video firmware for the Dell Inspiron 14 Plus 7441
+dell-latitude-5455-firmware|source|recipe|https://dl.dell.com/FOLDER14261861M/1/Qualcomm-Chipset-Driver_DRC2V_WINARM64_2.1.0.24_A12.EXE|Audio DSP, compute DSP, GPU and video firmware for the Dell Latitude 5455
+dell-latitude-7455-firmware|source|recipe|https://dl.dell.com/FOLDER15092611M/1/Qualcomm-Chipset-Driver_10WKV_WINARM64_2.1.0.26_A14.EXE|Audio DSP, compute DSP, GPU and video firmware for the Dell Latitude 7455
+dell-xps-13-9345-firmware|source|recipe|https://dl.dell.com/FOLDER14982355M/1/Qualcomm-Adreno-X1-85-X1-45-Graphics-Driver_2CHK7_WINARM64_31.0.170.0_A11.EXE|Video firmware for the Dell XPS 13 9345
+dell-xps-13-9345-sensors|source|recipe|https://github.com/omacom/omarchy-pkgs|Ambient light sensor service for the Dell XPS 13 9345 (Snapdragon X Elite)
+dell-xps-touchpad-haptics|source|recipe|https://github.com/omacom-io/omarchy-pkgs|Synaptics haptic touchpad presets for Dell XPS on Omarchy
+dell-xps13-sidecar-amps|source|recipe|https://github.com/omacom-io/omarchy-pkgs|Temporary sidecar speaker amplifier enablement for the Dell XPS 13 DX13260
+delta|nix|-|https://github.com/dandavison/delta|Read highlighted Git diffs
+devin-cli|source|recipe|https://docs.devin.ai/cli|Devin for Terminal, Cognition's coding agent CLI
+dingtalk-bin|source|recipe|https://www.dingtalk.com|DingTalk (钉钉), the official Linux client
+direnv|nix|-|https://github.com/direnv/direnv|Load project environments when you change directories
+disktree-bin|source|recipe|https://github.com/tobi/disktree|Disk space treemap for Omarchy: see what fills a disk by kind, mark what should go, and remove it
+dotnet-core-bin|source|recipe|https://www.microsoft.com/net/core|Omarchy package recipe
+dropbox|source|recipe|https://www.dropbox.com|A free service that lets you bring your photos, docs, and videos anywhere and share them easily.
+dropbox-cli|source|recipe|https://www.dropbox.com|Command line interface for Dropbox
+edk2-aarch64|source|recipe|https://github.com/tianocore/tianocore.github.io/wiki/ArmVirtPkg|Firmware for Virtual Machines (aarch64)
+epic-games-launcher-bin|source|recipe|https://launcher.epicgames.com|Official Epic Games Store launcher (Preview)
+expat|source|recipe|https://libexpat.github.io|An XML parser library
+eza|nix|-|https://github.com/eza-community/eza|List a directory with Git status
+facetimehd-dkms|source|recipe|https://github.com/patjak/facetimehd|Reverse engineered Linux driver for the FaceTime HD (Broadcom 1570) PCIe webcam
+facetimehd-firmware-fetcher|source|recipe|https://github.com/patjak/facetimehd/wiki/Get-Started|Fetches the FaceTime HD (Broadcom 1570) camera firmware and calibration from Apple on the Mac that needs them
+fantasi|source|recipe|https://github.com/omacom/fantasi|Make and change images with Omarchy local image models
+fastrpc|source|recipe|https://github.com/qualcomm/fastrpc|Qualcomm FastRPC libraries, DSP RPC daemons and test tools for Hexagon DSPs
+fd|nix|-|https://github.com/sharkdp/fd|Find files by name, extension or path
+feishu-bin|source|recipe|https://www.feishu.cn|Feishu (飞书), ByteDance messaging, meetings and docs for the China service
+fex-emu|source|recipe|https://github.com/aurora-silicon/fex|Fast usermode x86 and x86-64 emulator for ARM64 (Aurora build)
+fex-emu-rootfs-arch|source|recipe|https://github.com/FEX-Emu/FEX|Arch Linux x86/x86_64 root filesystem image for FEX-Emu
+firefox|source|recipe|https://www.mozilla.org/firefox|Fast, Private & Safe Web Browser
+firefox-i18n|source|recipe|https://www.mozilla.org/firefox|Language pack for Firefox
+flea|source|recipe|https://github.com/thisisgm/flea|Fast, keyboard-first file manager for Omarchy
+flowtunes|source|recipe|https://github.com/omacom/flowtunes|Endless music in the genre you pick, made with Omarchy local music models
+fm-cli|source|recipe|https://github.com/ninepointlabs/fm-cli|Fastmail from the terminal: mail TUI, scriptable JSON commands, and live watch
+folio|source|recipe|https://github.com/omacom/folio|Files: Omarchy's file manager, quiet, keyboard-first and following the theme
+freebuff|source|recipe|https://freebuff.com|Freebuff, a free AI coding agent for the terminal
+fwupd-efi-omarchy-signed|source|recipe|https://github.com/fwupd/fwupd-efi|Omarchy-signed fwupd EFI application for UEFI capsule updates
+fzf|nix|-|https://github.com/junegunn/fzf|Pick files and commands with a fuzzy finder
+geekbench|source|recipe|https://www.geekbench.com|A cross-platform benchmark that measures processor and memory performance
+geekbench6|source|recipe|https://www.geekbench.com|A cross-platform benchmark that measures processor and memory performance
+gh|nix|-|https://github.com/cli/cli|Open pull requests and manage GitHub forks from the terminal
+ghost|source|recipe|https://github.com/ferdousbhai/ghost|Your own ghost, answered by a model on your machine
+ghostty|source|recipe|https://github.com/ghostty-org/ghostty|Fast, native, feature-rich terminal emulator pushing modern features
+ghui|source|recipe|https://github.com/kitlangton/ghui|Terminal UI for keeping up with your open GitHub pull requests
+github-copilot-cli|source|recipe|https://github.com/github/copilot-cli|GitHub Copilot CLI, the Copilot coding agent in your terminal
+gliff|source|recipe|https://github.com/omacom/gliff|Hyprland remote desktop over SSH (GPU H.264, 4:4:4)
+google-chrome|source|recipe|https://www.google.com/chrome|The popular web browser by Google (Stable Channel)
+greetd|source|recipe|-|Generic greeter daemon
+gridcraft-bin|source|recipe|https://github.com/storytold/gridcraft|Clean-room spreadsheet in pure Rust that opens and saves Excel workbooks
+grok-bot|source|recipe|https://x.ai/bot|Grok Bot desktop agent
+grok-cli|source|recipe|https://x.ai/build|Grok Build, xAI's terminal coding agent
+gtk2|source|recipe|https://www.gtk.org|GObject-based multi-platform GUI toolkit (legacy)
+helium-browser-bin|source|recipe|https://github.com/imputnet/helium-linux|Private, fast, and honest web browser based on Chromium (Latest/Stable)
+helix|nix|-|https://github.com/helix-editor/helix|Edit code in a modal terminal editor
+herdr|source|recipe|https://github.com/herdrdev/herdr|Herdr terminal workspace manager for AI coding agents
+herdr-app|source|recipe|https://github.com/herdrdev/herdr-app|Herdr desktop app: terminals and coding agents that keep running
+herdr-core|source|recipe|https://github.com/herdrdev/herdr-core|Herdr core (hc): the server that keeps Herdr terminals and coding agents running
+hermes-desktop|source|recipe|https://github.com/NousResearch/hermes-agent|Native desktop shell for Hermes Agent
+heroic-games-launcher-bin|source|recipe|https://heroicgameslauncher.com|An Open source Launcher for Epic, Amazon and GOG Games
+hex-bin|source|recipe|https://github.com/anomalyco/hex|Hex voice dictation app by Anomaly: hold a key, speak, and it types (Linux beta; not the hex dump tool)
+hexstat|source|recipe|https://github.com/CyberZenSec/hexrt|Live Qualcomm Hexagon NPU (CDSP) utilization, clock, and thermal profiler
+hey-cli|source|recipe|https://github.com/basecamp/hey-cli|CLI for HEY email
+honor-magicbook-art-14-firmware|source|recipe|-|Audio DSP, compute DSP, GPU and video firmware for the Honor MagicBook Art 14
+hp-elitebook-6-g1q-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp174001-174500/sp174046.exe|Audio DSP, compute DSP and GPU firmware for the HP EliteBook 6 G1q
+hp-elitebook-6-g2q-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp174501-175000/sp174817.exe|Audio DSP and compute DSP firmware for the HP EliteBook 6 G2q
+hp-elitebook-ultra-g1q-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp171501-172000/sp171528.exe|Audio DSP, compute DSP and GPU firmware for the HP EliteBook Ultra G1q
+hp-elitebook-x-g2q-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp174501-175000/sp174694.exe|Audio DSP and compute DSP firmware for the HP EliteBook X G2q
+hp-envy-x2-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, video, modem and sensor DSP firmware for the HP Envy x2
+hp-omnibook-3-14-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp174001-174500/sp174443.exe|Audio DSP, compute DSP and GPU firmware for the HP OmniBook 3 14
+hp-omnibook-3-16-ct0-audio|source|recipe|https://github.com/omacom/omarchy-pkgs|Headphone, speaker and microphone topology and UCM profile for the HP OmniBook 3 16-ct0
+hp-omnibook-3-16-ct0-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp174501-175000/sp174797.exe|Audio DSP, compute DSP, GPU, video and Wi-Fi board firmware for the HP OmniBook 3 16 (16-ct0)
+hp-omnibook-3-16-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp174001-174500/sp174413.exe|Audio DSP, compute DSP and GPU firmware for the HP OmniBook 3 16
+hp-omnibook-3-audio|source|recipe|https://github.com/omacom/omarchy-pkgs|Speaker and microphone topology for the HP OmniBook 3
+hp-omnibook-5-16-bf1-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp173501-174000/sp173974.exe|Audio DSP and compute DSP firmware for the HP OmniBook 5 16 (2026)
+hp-omnibook-5-audio|source|recipe|https://github.com/omacom/omarchy-pkgs|Speaker, headset and microphone topology for the HP OmniBook 5
+hp-omnibook-5-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp173501-174000/sp173598.exe|Audio DSP, compute DSP, GPU and video firmware for the HP OmniBook 5 14 and 16
+hp-omnibook-ultra-14-audio|source|recipe|https://github.com/omacom/omarchy-pkgs|Speaker and microphone topology and UCM profile for the HP OmniBook Ultra Laptop 14-kg0xxx
+hp-omnibook-ultra-14-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp174001-174500/sp174082.exe|Audio DSP, compute DSP and video firmware for the HP OmniBook Ultra 14
+hp-omnibook-ultra-14-support|source|recipe|https://github.com/omacom/omarchy-pkgs|Sleep and power management support for the HP OmniBook Ultra 14
+hp-omnibook-x14-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp171501-172000/sp171529.exe|Audio DSP, compute DSP and GPU firmware for the HP OmniBook X 14
+hp-omnibook-x16-audio|source|recipe|https://github.com/omacom/omarchy-pkgs|AudioReach topology and UCM profile (speakers, DMICs, WCD9378 combo jack) for HP OmniBook X 14/16 (board 8F46)
+hp-omnibook-x16-cp0-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp173501-174000/sp173598.exe|Audio DSP, compute DSP and GPU firmware for the HP OmniBook X 14 and 16 (2025)
+hp-omnibook-x16-firmware|source|recipe|https://ftp.hp.com/pub/softpaq/sp174001-174500/sp174082.exe|Audio DSP and compute DSP firmware for the HP OmniBook X 16 (2026)
+huawei-matebook-e-2019-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU, video, modem and sensor DSP firmware for the Huawei MateBook E 2019
+huawei-matebook-e-go-firmware|source|recipe|-|Audio DSP, compute DSP and GPU firmware for the Huawei MateBook E Go
+hunk|source|recipe|https://hunk.dev|Review-first terminal diff viewer for agentic coders
+hype|source|recipe|https://github.com/omacom/hype|Simple Markdown presentations with a visual slide editor
+hyprland|source|recipe|-|a highly customizable dynamic tiling Wayland compositor
+hyprland-preview-share-picker|source|recipe|https://github.com/WhySoBad/hyprland-preview-share-picker|An alternative share picker for hyprland with window and monitor previews
+intel-ipu7-camera|source|recipe|https://github.com/TsaiGaggery/hurrican_omarchy_enabling|Intel IPU7 MIPI camera stack for Hurrican/Performance (OV08X40 + hardware ISP)
+intel-lpmd|source|recipe|https://github.com/intel/intel-lpmd|Intel Low Power Mode Daemon
+intel-media-driver|source|recipe|https://github.com/intel/media-driver|Intel Media Driver for VAAPI — Broadwell+ iGPUs
+iptsd|source|recipe|https://github.com/linux-surface/iptsd|Userspace daemon for Surface touchscreens and pens (Intel Precise Touch & Stylus and SPI digitizers)
+jq|nix|-|https://github.com/jqlang/jq|Extract fields from JSON and agent logs
+jubako|source|recipe|https://github.com/ninepointlabs/jubako|Simple desktop database for Omarchy, in the spirit of Microsoft Access (GUI, CLI and MCP server)
+just|nix|-|https://github.com/casey/just|Run project commands from a justfile
+kilocode-cli|source|recipe|https://kilo.ai/cli|Kilo Code CLI, an open source terminal coding agent
+kimi-code|source|recipe|https://github.com/MoonshotAI/kimi-code|Kimi Code CLI, Moonshot AI's terminal coding agent
+kmscon|source|recipe|https://github.com/kmscon/kmscon|Kernel Mode Setting (KMS) and DRM based virtual Console Emulator
+kujo|source|recipe|https://kujolang.ai|Programming language and runtime for AI-native software
+ladybird-bin|source|recipe|https://ladybird.org|Truly independent web browser (alpha)
+lazygit|nix|-|https://github.com/jesseduffield/lazygit|Review, stage and commit changes in a terminal UI
+learn-omarchy|source|recipe|https://github.com/DanWahlin/learn-omarchy|Interactive, theme-aware courses for learning Omarchy
+lenovo-10w-firmware|source|recipe|https://download.lenovo.com/catalog/82ST_Win11.xml|Audio DSP, GPU, video and modem firmware for the Lenovo 10w
+lenovo-flex-5g-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU and modem firmware for the Lenovo Flex 5G and Yoga 5G
+lenovo-ideacentre-mini-x-firmware|source|recipe|https://download.lenovo.com/pccbbs/desktop/u9corhdus14lcfc.exe|Audio DSP, compute DSP, GPU and video firmware for the Lenovo IdeaCentre Mini x
+lenovo-ideapad-5g-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU and modem firmware for the Lenovo IdeaPad 5G 14Q8X05
+lenovo-ideapad-5x-2-in-1-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU and video firmware for the Lenovo IdeaPad 5x 2-in-1 14Q8X9
+lenovo-ideapad-slim-3x-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU and video firmware for the Lenovo IdeaPad Slim 3x 15Q8X10
+lenovo-ideapad-slim-5x-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU and video firmware for the Lenovo IdeaPad Slim 5x 14Q8X9
+lenovo-miix-630-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, video, modem and sensor DSP firmware for the Lenovo Miix 630
+lenovo-thinkbook-16-g7-qoy-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP and GPU firmware for the Lenovo ThinkBook 16 G7 QOY
+lenovo-thinkcentre-neo-50q-qc-firmware|source|recipe|https://download.lenovo.com/pccbbs/desktop/u9corggus14lcfc.exe|Audio DSP, compute DSP, GPU and video firmware for the Lenovo ThinkCentre neo 50q QC
+lenovo-thinkpad-t14s-gen7-firmware|source|recipe|https://download.lenovo.com/pccbbs/mobiles/n4pqq02w.exe|Audio DSP and compute DSP firmware for the Lenovo ThinkPad T14s Gen 7
+lenovo-yoga-c630-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU, video, modem and sensor DSP firmware for the Lenovo Yoga C630
+lenovo-yoga-slim-7-14q8y11-audio|source|recipe|https://github.com/omacom/omarchy-pkgs|Speaker and microphone AudioReach topology for the Lenovo Yoga Slim 7 14Q8Y11 and Slim 7x Gen 11
+lenovo-yoga-slim-7-14q8y11-firmware|source|recipe|https://pcsupport.lenovo.com|Audio DSP, NPU, and video firmware for the Lenovo Yoga Slim 7 14Q8Y11 (83QR)
+lenovo-yoga-slim-7-14q8y11-support|source|recipe|https://github.com/omacom/omarchy-pkgs|Hardware support for the Lenovo Yoga Slim 7 14Q8Y11 not yet carried upstream
+lib32-expat|source|recipe|https://libexpat.github.io|An XML Parser library
+lib32-nvidia-580xx-utils|source|recipe|-|Omarchy package recipe
+lib32-nvidia-utils|source|recipe|-|Omarchy package recipe
+libfprint-git|source|recipe|https://fprint.freedesktop.org|Library for fingerprint readers (pinned upstream snapshot with FocalTech and Synaptics 06cb:010b support, and Apple Touch ID on aarch64)
+libinput|source|recipe|https://wayland.freedesktop.org/libinput/doc/latest|Input device management and event handling library
+libretro-cap32-git|source|recipe|https://github.com/libretro/libretro-cap32|Amstrad CPC core
+libretro-database-git|source|recipe|https://github.com/libretro/libretro-database|RetroArch's cheatcode files, content data files, etc.
+libretro-fbneo-git|source|recipe|https://github.com/libretro/FBNeo|FinalBurn Neo multi-arcade core
+libretro-ppsspp|source|recipe|https://github.com/hrydgard/ppsspp|Sony PlayStation Portable core
+libretro-uae-git|source|recipe|https://github.com/libretro/libretro-uae|A port of the Commodore Amiga Emulator to libretro (WIP)
+libretro-vice-git|source|recipe|https://github.com/libretro/vice-libretro|Omarchy package recipe
+libva-v4l2_request-avd|source|recipe|-|VA-API driver for V4L2 stateless decoders, with Apple Video Decoder (AVD) support
+limine-mkinitcpio-hook|source|recipe|https://gitlab.com/Zesko/limine-entry-tool|Install kernels for the Limine bootloader.
+limine-snapper-sync|source|recipe|https://gitlab.com/Zesko/limine-snapper-sync|Integrates Limine boot entries with Snapper snapshots.
+link-studio|source|recipe|https://jweaver60.github.io/link-studio|Native Linux controller for Insta360 Link webcams
+linux-aarch64-pkgbase-shim|source|recipe|https://github.com/omacom/omarchy-pkgs|Writes usr/lib/modules/<ver>/{pkgbase,vmlinuz} for Arch Linux ARM kernels so mkinitcpio and Limine hooks find them
+linux-aurora|source|recipe|https://github.com/omacom/linux-aurora|Omarchy package recipe
+linux-firmware-cirrus-dx13260|source|recipe|https://gitlab.com/kernel-firmware/linux-firmware|Cirrus speaker firmware aliases for Dell XPS 13 DX13260 Panther Lake
+linux-omarchy|source|recipe|https://omarchy.org|Omarchy Linux (BORE CPU scheduler, ADIOS I/O scheduler)
+linux-omarchy-aarch64|source|recipe|https://omarchy.org|Omarchy Linux for aarch64 (BORE CPU scheduler, ADIOS I/O scheduler)
+linux-omarchy-aarch64-modules|source|recipe|https://omarchy.org|Omarchy Linux for aarch64 (BORE CPU scheduler, ADIOS I/O scheduler)
+linux-omarchy-bore|source|recipe|https://omarchy.org|Omarchy Linux (BORE CPU scheduler, ADIOS I/O scheduler), now linux-omarchy
+linux-omarchy-cix|source|recipe|https://omarchy.org|Omarchy Linux for CIX Sky1 (Radxa Orion O6 / O6N)
+linux-omarchy-dtbs|source|recipe|https://omarchy.org|Omarchy package recipe
+linux-omarchy-eevdf|source|recipe|https://omarchy.org|Omarchy Linux
+linux-omarchy-eevdf-modules|source|recipe|https://omarchy.org|Omarchy Linux
+linux-omarchy-efi-signed|source|recipe|https://omarchy.org|Omarchy-signed aarch64 EFI kernel image with embedded Snapdragon device trees
+linux-omarchy-modules|source|recipe|https://omarchy.org|Omarchy Linux (BORE CPU scheduler, ADIOS I/O scheduler)
+linux-omarchy-muqss|source|recipe|https://omarchy.org|Omarchy Linux (MuQSS CPU scheduler)
+linux-omarchy-muqss-modules|source|recipe|https://omarchy.org|Omarchy Linux (MuQSS CPU scheduler)
+linux-t2|source|recipe|https://github.com/archlinux/linux|Linux for T2 Macs
+linuxqq|source|recipe|https://im.qq.com/linuxqq|QQ, the instant messenger from Tencent (official Electron client)
+little-arms|source|recipe|https://github.com/ryanrhughes/little-arms|Native Linux desktop client for Rex
+lmstudio-bin|source|recipe|https://lmstudio.ai|LM Studio - A desktop app for exploring and running large language models locally
+localsend|source|recipe|https://github.com/localsend/localsend|An open source cross-platform alternative to AirDrop
+lzfse|source|recipe|https://github.com/lzfse/lzfse|LZFSE compression library and command line tool
+m1n1-aurora|source|recipe|https://github.com/omacom/m1n1|Omarchy Apple Silicon bootloader from omacom/m1n1
+macbook12-spi-driver-dkms|source|recipe|https://github.com/marc-git/macbook12-spi-driver|Driver for the keyboard, touchpad and touchbar found in newer MacBook (Pro) models
+macbook8-spi-pxa2xx-nodma-dkms|source|recipe|https://github.com/omacom/omarchy|Patched SPI PXA2xx PCI driver forcing PIO mode for MacBook8,1 Wildcat Point GSPI (8086:9ce6)
+mangohud|source|recipe|https://github.com/flightlessmango/MangoHud|A Vulkan overlay layer for monitoring FPS, temperatures, CPU/GPU load and more.
+maplemono-nf-cn|source|recipe|https://github.com/subframe7536/maple-font|Maple Mono monospace font with Nerd Font icons and Chinese glyphs (hinted)
+maplemono-nf-cn-basic|source|recipe|https://github.com/subframe7536/maple-font|Basic Maple Mono Nerd Font family with Chinese glyphs: regular, bold and their italics (hinted)
+medion-sprchrgd-14-s1-firmware|source|recipe|https://cdn.medion.com/downloads/treiber/drv_s30_14s1_elite_wx.zip|Audio DSP, compute DSP, GPU and video firmware for the Medion SPRCHRGD 14 S1
+mesa|source|recipe|https://www.mesa3d.org|Open-source OpenGL drivers
+mesa-aurora|source|recipe|https://github.com/omacom/mesa|Aurora Asahi Gallium, Zink, Honeykrisp and Rusticl
+mesa-aurora-fex-guest|source|recipe|https://github.com/omacom/mesa|Aurora Mesa (x86_64 and i686) as the FEX guest graphics provider
+mesa-venus-android|source|recipe|https://www.mesa3d.org|Open-source OpenGL and Vulkan drivers with aarch64-android Venus/Zink support
+microsoft-edge-stable-bin|source|recipe|https://www.microsoftedgeinsider.com/en-us/download|A browser that combines a minimal design with sophisticated technology to make the web faster, safer, and easier
+microsoft-surface-laptop-13-2nd-edition-firmware|source|recipe|-|Audio DSP and compute DSP firmware for the Microsoft Surface Laptop 13-inch 2nd Edition
+microsoft-surface-laptop-13-firmware|source|recipe|-|Audio DSP, compute DSP and GPU firmware for the Microsoft Surface Laptop 13-inch
+microsoft-surface-laptop-7-firmware|source|recipe|-|Audio DSP, compute DSP, GPU and video firmware for the Microsoft Surface Laptop 7
+microsoft-surface-laptop-7-support|source|recipe|https://github.com/omacom/omarchy-pkgs|Hardware support for the Microsoft Surface Laptop 7 (Snapdragon X Elite) not yet carried upstream
+microsoft-surface-laptop-8-camera-tuning|source|recipe|-|Front camera colour tuning for the Microsoft Surface Laptop 8, built from Microsoft's Windows driver download
+microsoft-surface-laptop-8-firmware|source|recipe|-|Audio DSP, compute DSP and Iris firmware for the Microsoft Surface Laptop 8
+microsoft-surface-laptop-8-sensors|source|recipe|https://github.com/omacom/omarchy-pkgs|Ambient light sensor service for the Microsoft Surface Laptop 8 (Snapdragon X2 Elite)
+microsoft-surface-laptop-8-support|source|recipe|https://github.com/omacom/omarchy-pkgs|Hardware support for the Microsoft Surface Laptop 8 (Snapdragon X2 Elite) not yet carried upstream
+microsoft-surface-pro-11-firmware|source|recipe|-|Audio DSP, compute DSP, GPU and video firmware for the Microsoft Surface Pro 11th Edition
+microsoft-surface-pro-11-sensors|source|recipe|https://github.com/omacom/omarchy-pkgs|Ambient light sensor service for the Microsoft Surface Pro 11 (Snapdragon X Elite and X Plus)
+microsoft-surface-pro-11-support|source|recipe|https://github.com/omacom/omarchy-pkgs|Hardware support for the Microsoft Surface Pro 11 (Snapdragon X Elite and X Plus) not yet carried upstream
+microsoft-surface-pro-12in-2nd-edition-firmware|source|recipe|-|Audio DSP and compute DSP firmware for the Microsoft Surface Pro 12-inch 2nd Edition
+microsoft-surface-pro-12in-firmware|source|recipe|-|Audio DSP, compute DSP and GPU firmware for the Microsoft Surface Pro 12-inch
+microsoft-surface-pro-12th-edition-firmware|source|recipe|-|Audio DSP, compute DSP and video firmware for the Microsoft Surface Pro 12th Edition
+microsoft-surface-pro-12th-edition-support|source|recipe|https://github.com/omacom/omarchy-pkgs|Hardware support for the Microsoft Surface Pro 12th Edition (Snapdragon X2)
+microsoft-surface-pro-9-5g-firmware|source|recipe|-|Audio DSP, compute DSP and GPU firmware for the Microsoft Surface Pro 9 with 5G
+microsoft-surface-pro-x-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU, modem and sensor DSP firmware for the Microsoft Surface Pro X
+microsoft-surface-snapdragon-addresses|source|recipe|https://github.com/omacom/omarchy-pkgs|Wi-Fi and Bluetooth addresses for Snapdragon Microsoft Surface devices from the firmware address variable
+microsoft-windows-dev-kit-2023-firmware|source|recipe|-|Audio DSP, compute DSP and GPU firmware for the Microsoft Windows Dev Kit 2023
+mil-hwx-compiler|source|recipe|https://github.com/joshuaswarren/mil-hwx-compiler|MIL-to-HWX compiler for the Apple Neural Engine (mil-hwxc)
+minecraft-launcher|source|recipe|https://mojang.com|Official Minecraft Launcher
+minimax-code|source|recipe|-|MiniMax Code (MCode), MiniMax's terminal coding agent
+mise-bin|source|recipe|https://github.com/jdx/mise|dev tools, env vars, task runner
+monologue|source|recipe|https://github.com/omacom/monologue|A simple, theme-synced webcam recorder for Omarchy
+muse-code|source|recipe|https://dev.meta.ai|Muse Code, Meta's terminal coding agent
+muvm|source|recipe|https://github.com/AsahiLinux/muvm|Run programs from your system in a microVM
+nautilus-dropbox|source|recipe|https://www.dropbox.com|Dropbox Nautilus Extension
+nordvpn-bin|source|recipe|https://nordvpn.com/download/linux|NordVPN CLI tool for Linux
+notion-desktop|source|recipe|https://www.notion.com/desktop|Official Notion desktop app
+noto-fonts-cjk-vf|source|recipe|https://github.com/notofonts/noto-cjk|Google Noto CJK fonts, variable
+nvidia-580xx-utils|source|recipe|-|Omarchy package recipe
+nvidia-ai-workbench|source|recipe|https://www.nvidia.com/en-us/deep-learning-ai/solutions/data-science/workbench|NVIDIA AI Workbench desktop and backend with Arch Linux ARM adapters
+nvidia-open-dkms|source|recipe|https://www.nvidia.com|NVIDIA open kernel modules - module sources
+nvidia-sync|source|recipe|https://build.nvidia.com/spark/connect-to-your-spark/sync|Connect to NVIDIA DGX Spark over SSH and launch development tools
+nvidia-utils|source|recipe|https://www.nvidia.com|Omarchy package recipe
+obs-studio|source|recipe|https://obsproject.com|Free and open source software for video recording and live streaming (without the x86-only CEF browser source)
+obsidian|source|recipe|https://obsidian.md|Knowledge base on top of a local folder of plain-text Markdown files
+oh-my-pi|source|recipe|https://omp.sh|Oh My Pi, a terminal coding agent with the IDE wired in
+ollama|nix|recipe|https://github.com/ollama/ollama|Run local models for agents (separate model download)
+omacalc|source|recipe|https://github.com/omacom-io/omacalc|Dead-simple calculator built with Qt Quick
+omacharts|source|recipe|https://github.com/jorgemanrubia/omacharts|Fast, beautiful charting software for Omarchy
+omacut|source|recipe|https://github.com/omacom/omacut|Dead-simple video length trimmer built with Qt Quick and ffmpeg
+omadesign-bin|source|recipe|https://github.com/HurleyUS/omadesign|Native Linux studio for design, layout, painting, photography, and motion
+omafeed|source|recipe|https://github.com/pch/omafeed|A native Rust RSS reader for Linux and Omarchy
+omairc|source|recipe|https://github.com/fredimachado/omairc|Simple IRC client for Omarchy
+omakade|source|recipe|https://btsouth.github.io/omakade|A beautiful, local-first game library for Omarchy
+omakeyboard|source|recipe|https://github.com/gabamnml/omakeyboard|Keyboard remapping and shortcuts for Omarchy, built with Qt Quick
+omapresent|source|recipe|https://github.com/jethrojones/omapresent|Dead-simple, Markdown-only presentation app built with Qt Quick
+omarchy|source|recipe|https://github.com/omacom/omarchy|Beautiful, modern, and opinionated Arch Linux by DHH
+omarchy-agent|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent|Launch the default coding agent in a terminal
+omarchy-agent-account-add|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-account-add|Sign in to an agent subscription
+omarchy-agent-account-copy|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-account-copy|Copy subscription account logins to another Omarchy machine over SSH
+omarchy-agent-account-dispatch|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-account-dispatch|Write the account dispatchers for the installed claude, codex and grok
+omarchy-agent-account-exec|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-account-exec|Run Claude, Codex, or Grok as the selected subscription account
+omarchy-agent-account-home|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-account-home|Print the config home of the active Claude, Codex, or Grok account
+omarchy-agent-account-list|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-account-list|List Claude, Codex, Grok, and Gemini subscription accounts and their limits
+omarchy-agent-account-remove|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-account-remove|Forget an agent sign-in, handing a Claude, Codex, or Grok account's sessions to another
+omarchy-agent-account-rename|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-account-rename|Rename a Claude, Codex, Grok, or Gemini subscription account
+omarchy-agent-account-state|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-account-state|Read and change the registry of Claude, Codex, Grok, and Gemini subscription accounts
+omarchy-agent-account-threshold|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-account-threshold|Set how full a Claude, Codex, Grok, or Gemini account gets before Omarchy offers to switch
+omarchy-agent-account-transfer|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-account-transfer|Export or import subscription account credentials for SSH transfer
+omarchy-agent-account-use|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-account-use|Choose which Claude, Codex, Grok, or Gemini account sessions use
+omarchy-agent-browser|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-browser|Work web pages in the agent's own browser, a Chromium on the agent's workspace driven over its DevTools pipe, out of the person's way; --json on any verb prints JSON for programs
+omarchy-agent-computer|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-computer|See and operate the apps on this desktop: windows, controls, text, keys, pointer and screenshots. Works on the agent's own desktop unless given --foreground, which drives the person's screen; --json on any verb prints JSON for programs
+omarchy-agent-cpu-supported|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-cpu-supported|Check whether this CPU supports the instruction set required by a packaged coding agent
+omarchy-agent-crash|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-crash|Diagnose a crashed process with the default coding agent
+omarchy-agent-instructions|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-instructions|Link every agent harness's global instructions to ~/.agents/AGENTS.md
+omarchy-agent-integrate-herdr|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-integrate-herdr|Install herdr's status and session-restore integration for coding agents
+omarchy-agent-launcher|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-launcher|Give an installed agent harness a launcher of its own beside Agent
+omarchy-agent-logo|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-logo|Print the path of an agent's or model vendor's logo, as the agents panel draws it
+omarchy-agent-look-app|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-look-app|Screenshot a desktop program an agent built, then close it
+omarchy-agent-look-page|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-look-page|Screenshot a web page an agent built and report its console errors
+omarchy-agent-look-plugin|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-look-plugin|Screenshot a shell plugin's bar widget and report its QML errors
+omarchy-agent-look-theme|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-look-theme|Preview a theme an agent made as a desktop, without applying it
+omarchy-agent-make|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-make|Have an agent make a new theme, plugin, app, or game
+omarchy-agent-pi-defaults|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-pi-defaults|Set up Omarchy's extensions and defaults for Pi
+omarchy-agent-prompt|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-prompt|Launch the default coding agent with a prompt
+omarchy-agent-resume|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-resume|Resume agent on the next login, or on every login
+omarchy-agent-skills-link|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-skills-link|Link Omarchy's agent skills into every agent harness
+omarchy-agent-usage-agy|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-agy|Print the Antigravity usage record as JSON
+omarchy-agent-usage-claude|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-claude|Print the Claude Code usage record as JSON
+omarchy-agent-usage-codex|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-codex|Print the Codex usage record as JSON
+omarchy-agent-usage-copilot|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-copilot|Print the GitHub Copilot usage record as JSON
+omarchy-agent-usage-cursor|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-cursor|Print the Cursor usage record as JSON
+omarchy-agent-usage-deepseek|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-deepseek|Print the DeepSeek usage record as JSON
+omarchy-agent-usage-devin|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-devin|Print the Devin usage record as JSON
+omarchy-agent-usage-fireworks|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-fireworks|Print the Fireworks usage record as JSON
+omarchy-agent-usage-grok|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-grok|Print the Grok usage record as JSON
+omarchy-agent-usage-grokbot|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-grokbot|Print the Grok Bot usage record as JSON
+omarchy-agent-usage-hermes|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-hermes|Print the Hermes Agent usage record as JSON
+omarchy-agent-usage-kimchi|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-kimchi|Print the Kimchi usage record as JSON
+omarchy-agent-usage-kimi|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-kimi|Print the Kimi usage record as JSON
+omarchy-agent-usage-local|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-local|Print the self-hosted model usage record as JSON
+omarchy-agent-usage-minimax|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-minimax|Print the MiniMax Token Plan usage record as JSON
+omarchy-agent-usage-muse|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-muse|Print the Muse (Meta) usage record as JSON
+omarchy-agent-usage-ollama|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-ollama|Print the Ollama Cloud usage record as JSON
+omarchy-agent-usage-opencode|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-opencode|Print the OpenCode usage record as JSON
+omarchy-agent-usage-openrouter|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-openrouter|Print the OpenRouter usage record as JSON
+omarchy-agent-usage-qwen|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-qwen|Print the Qwen Code usage record as JSON
+omarchy-agent-usage-synthetic|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-synthetic|Print the Synthetic usage record as JSON
+omarchy-agent-usage-update|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-update|Regenerate the AI agent usage data files
+omarchy-agent-usage-vibe|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-vibe|Print the Mistral Vibe usage record as JSON
+omarchy-agent-usage-zai|source|script|https://github.com/omacom/omarchy/blob/97310cbd20a1ca624c6a8c8eceef83b08eb2735d/bin/omarchy-agent-usage-zai|Print the Z.ai GLM Coding Plan usage record as JSON
+omarchy-amiga-screensaver|source|recipe|https://github.com/omacom/omarchy-amiga-screensaver|Amiga demos for the Omarchy screensaver
+omarchy-android-tools|source|recipe|https://github.com/omacom/omarchy|Native Bionic hardware helpers for Omarchy on Android-kernel ARM devices
+omarchy-ane|source|recipe|https://github.com/joshuaswarren/omarchy-ane|Apple Neural Engine tools, device-tree overlays and firmware hook for Apple Silicon Macs (no kernel module)
+omarchy-ane-dkms|source|recipe|https://github.com/joshuaswarren/omarchy-ane|Apple Neural Engine kernel modules for Apple Silicon Macs (DKMS, for kernels without the in-tree driver)
+omarchy-audio-tuner|source|recipe|https://github.com/omacom-io/omarchy-audio-tuner|Tools for authoring Omarchy laptop speaker tunings
+omarchy-aurora-firmware|source|recipe|https://github.com/aurora-silicon/omarchy-mac|Order Apple peripheral admission after device firmware extraction
+omarchy-billboard-generator|source|recipe|https://github.com/llstrk/omarchy-billboard-generator|Desktop app and CLI that renders animated OMARCHY domain videos
+omarchy-boot|source|recipe|https://omarchy.org|Omarchy boot stack: the Limine boot loader with snapshot entries
+omarchy-boot-secure|source|recipe|https://github.com/omacom/omarchy-boot-secure|Opt-in Secure Boot setup and verification for Omarchy
+omarchy-boot-systemd|source|recipe|https://omarchy.org|Omarchy boot stack: systemd-boot with signed boot images and snapshot entries
+omarchy-control|source|recipe|https://github.com/last-refuge/omarchy-control|One searchable place to understand this computer, change its settings, and reach the right tool
+omarchy-dev|source|recipe|https://github.com/omacom/omarchy|Beautiful, modern, and opinionated Arch Linux by DHH (quattro branch tip)
+omarchy-emacs|source|recipe|https://github.com/scottjones/omarchy-emacs|Emacs integration for Omarchy with automatic theme and font syncing
+omarchy-fish|source|recipe|https://github.com/omacom-io/omarchy-fish|Omarchy shell configuration for Fish
+omarchy-googlebook-boot|source|recipe|https://github.com/omacom/omarchy-pkgs|Boot images for Snapdragon Googlebooks, built from linux-omarchy
+omarchy-googlebook-firmware|source|recipe|https://github.com/omacom/omarchy-pkgs|Native AP and EC firmware updater for Snapdragon Googlebooks
+omarchy-hyprland-titlebars|source|recipe|https://github.com/omacom/omarchy-hyprland-titlebars|Titlebars for Omarchy's floating workspaces
+omarchy-keyring|source|recipe|https://omarchy.org|Omarchy keyring
+omarchy-local-ai|source|recipe|https://github.com/omacom/omarchy-local-ai|Run open models locally for Omarchy's coding agents, with curated recipes per machine
+omarchy-mac|source|recipe|https://github.com/omacom/omarchy-mac-pkgs|Apple Silicon configuration and support services for Omarchy
+omarchy-mac-boot|source|recipe|https://github.com/omacom/omarchy-mac-pkgs|Apple Silicon boot support for Omarchy: initramfs, in-place encryption, first boot and Limine activation
+omarchy-mac-ml|source|recipe|https://github.com/omacom/omarchy-pkgs|MLX on the GPU and Core ML models on the Neural Engine for Apple Silicon Macs
+omarchy-meeting-recorder-bin|source|recipe|https://github.com/jankeesvw/omarchy-meeting-recorder|Meeting Recorder for Omarchy: record the mic and the computer audio, transcribed on your own machine with speakers, chapters and a player
+omarchy-mlx|source|recipe|https://github.com/joshuaswarren/omarchy-mlx|Omarchy package recipe
+omarchy-nvim|source|recipe|https://github.com/LazyVim/LazyVim|Pre-built LazyVim configuration with cached plugins
+omarchy-power-profiles-daemon|source|recipe|https://gitlab.freedesktop.org/upower/power-profiles-daemon|Makes power profiles handling available over D-Bus (with NVIDIA RTX Spark, GB10, Snapdragon X and Apple Silicon CPU profiles)
+omarchy-screensaver|source|recipe|https://github.com/omacom/omarchy-screensaver|Native Wayland screensaver for Omarchy
+omarchy-settings|source|recipe|https://github.com/omacom/omarchy|Omarchy user defaults, /etc/skel content, fonts, plymouth theme, and support helpers
+omarchy-settings-dev|source|recipe|https://github.com/omacom/omarchy|Omarchy user defaults, /etc/skel content, fonts, plymouth theme, and support helpers (quattro branch tip)
+omarchy-speedtest|source|recipe|https://github.com/omacom/omarchy-speedtest|Omarchy's network speed test client
+omarchy-splashd|source|recipe|https://github.com/omacom/omarchy-splashd|Native DRM/KMS boot splash and LUKS unlock daemon for Omarchy
+omarchy-steam-fex|source|recipe|https://github.com/omacom/omarchy-pkgs/tree/master/pkgbuilds/omarchy-steam-fex|Steam launcher for Apple Silicon using user4k native Steam and Aurora FEX
+omarchy-task-manager|source|recipe|https://github.com/tcballard/omarchy-task-manager|Floating native task manager for Omarchy
+omarchy-themes-backgrounds|source|recipe|https://github.com/omacom/omarchy-themes-backgrounds|Background stills for the Omarchy themes
+omarchy-themes-intros|source|recipe|https://github.com/omacom/omarchy-themes-intros|Background intro videos for the Omarchy themes
+omarchy-themes-loops|source|recipe|https://github.com/omacom/omarchy-themes-loops|Live background loops for the Omarchy themes
+omarchy-tiny-background|source|recipe|https://github.com/omacom/omarchy-tiny-background|A tiny Wayland background: one color and one image on every output, for Omarchy's Tiny
+omarchy-tiny-launcher|source|recipe|https://github.com/omacom/omarchy-tiny-launcher|A tiny Wayland launcher: apps, system actions and omarchy commands with Tab completion, for Omarchy's Tiny
+omarchy-tiny-status|source|recipe|https://github.com/omacom/omarchy-tiny-status|A tiny Wayland status bar: workspaces, time and battery, for Omarchy's Tiny
+omarchy-zsh|source|recipe|https://github.com/omacom-io/omarchy-zsh|Omarchy shell configuration for Zsh
+omareel|source|recipe|https://github.com/omacom/omareel|Screen recorder and editor for Omarchy with a synthetic cursor, auto zooms, and a camera bubble
+omaroll|source|recipe|https://github.com/btsouth/omaroll|A fast, beautiful image, video, and PDF viewer for Omarchy
+omasnap|source|recipe|https://github.com/omacom/omasnap|Native Wayland screenshot and annotation overlay for Hyprland
+omasnap-git|source|recipe|https://github.com/omacom/omasnap|Native Wayland screenshot and annotation overlay for Hyprland (main branch)
+omaspeak-bin|source|recipe|https://github.com/jacob-vincent-mink/omaspeak|Local-first text-to-speech application and daemon (pre-built binary)
+omatrack|source|recipe|https://github.com/tobi/omatrack|Cross-format motorsport telemetry analysis workstation
+omaview|source|recipe|https://github.com/omacom/omaview|Omarchy's picture viewer and media player
+omawake-bin|source|recipe|https://github.com/jacob-vincent-mink/omawake|Configurable local wake-word daemon (pre-built binary)
+omawrite|source|recipe|https://github.com/omacom/omawrite|Dead-simple Markdown writing app built with Qt Quick
+omazed|source|recipe|https://github.com/aps6/omazed|Live theme switching for Zed in Omarchy - automatically synchronize your Zed editor theme with your Omarchy system theme
+once-bin|source|recipe|https://github.com/basecamp/once|CLI/TUI for installing and managing self-hosted web applications
+openai-codex|connect|recipe|https://github.com/openai/codex|OpenAI's coding agent that runs in your terminal
+openai-codex-desktop|source|recipe|https://chatgpt.com/codex|Official ChatGPT desktop app with Codex
+openclaw|source|recipe|https://github.com/openclaw/openclaw|Multi-channel AI gateway with extensible messaging integrations
+opencode|nix|recipe|https://github.com/anomalyco/opencode|Use a terminal coding agent with multiple providers
+openrazer-driver|source|recipe|https://openrazer.github.io|OpenRazer udev rules and group for kernels that ship the Razer modules prebuilt
+openrouter-ori|source|recipe|https://openrouter.ai/labs/ori|Ori, OpenRouter's local agent CLI
+openvino-genai|source|recipe|https://github.com/openvinotoolkit/openvino.genai|OpenVINO GenAI C and C++ runtime libraries
+opto|source|recipe|https://github.com/kevinmcconnell/opto|See how busy your machine has been, and why
+owe|source|recipe|https://github.com/omacom/owe|High-performance wallpaper engine for Omarchy (mp4, gif, stills)
+owe-lockfeed|source|recipe|https://github.com/omacom/owe|Lock screen video feed module for the OWE wallpaper engine
+perftest|source|recipe|https://github.com/linux-rdma/perftest|InfiniBand and RoCE verbs performance tests (ib_write_bw, ib_send_lat, ...)
+perplexity|source|recipe|https://www.perplexity.ai|Official Perplexity desktop app
+pi-coding-agent|source|recipe|https://pi.dev|Pi, a terminal coding agent that works with any model provider
+pinta|source|recipe|https://pinta-project.com|Drawing/editing program modeled after Paint.NET. It's goal is to provide a simplified alternative to GIMP for casual users
+plain|source|recipe|https://github.com/omacom/plain|Omarchy's text editor for config files
+playwright-cli|source|recipe|https://github.com/microsoft/playwright-cli|Browser automation CLI for coding agents, from Microsoft's Playwright
+pods|source|recipe|https://github.com/superultrainc/pods|AirPods battery, listening modes and microphone, with an Omarchy bar widget
+python-mediapipe|source|recipe|https://github.com/google-ai-edge/mediapipe|A cross-platform, customizable ML solutions for live and streaming media
+python-sounddevice|source|recipe|https://python-sounddevice.rtfd.io|Record and play back sound
+python-terminaltexteffects|source|recipe|https://github.com/ChrisBuilds/terminaltexteffects|Visual effects engine applied to text in the terminal.
+qcom-firmware-extract|source|recipe|https://github.com/omacom/omarchy-pkgs|Copy vendor-signed Qualcomm Snapdragon firmware from the machine's Windows or Mica firmware partition
+qemu-user-static|source|recipe|https://www.qemu.org|A generic and open source machine emulator and virtualizer - static user-mode emulation
+qmk-hid|source|recipe|https://github.com/FrameworkComputer/qmk_hid|Commandline tool for interacting with QMK devices over HID
+qtengine|source|recipe|https://github.com/kossLAN/qtengine|Easily configurable Qt platform theme using KDE color schemes
+qualcomm-camera-relay|source|recipe|https://github.com/omacom/omarchy-pkgs|Shared v4l2loopback, dma_heap, and WirePlumber CAMSS plumbing for Qualcomm Snapdragon cameras
+qualcomm-glymur-power|source|recipe|https://github.com/omacom/omarchy-pkgs|Shared active/idle power management and s2idle deep-sleep plumbing for Qualcomm Snapdragon X2 (Glymur, Mahua, Kalambo) laptops
+qualcomm-snapdragon-dev-kit-firmware|source|recipe|https://github.com/WOA-Project/Qualcomm-Reference-Drivers/tree/ff8328f7939081387766c6a9a10b5d44fc7db309/8380_RUN/200.0.4.0|Audio DSP, compute DSP and GPU firmware for the Qualcomm Snapdragon Dev Kit for Windows
+quickshell|source|recipe|https://github.com/quickshell-mirror/quickshell|Flexible toolkit for making desktop shells with QtQuick
+quickshell-git|source|recipe|https://git.outfoxxed.me/quickshell/quickshell|Flexible toolkit for making desktop shells with QtQuick
+qwen-code|source|recipe|https://github.com/QwenLM/qwen-code|Open-source AI agent for the terminal, optimized for Qwen-Coder
+raspberry-pi-4-bluetooth-firmware|source|recipe|https://github.com/RPi-Distro/bluez-firmware|Bluetooth patch firmware for the Raspberry Pi 4 Model B's CYW43455
+rawmakase-bin|source|recipe|https://github.com/pch/rawmakase|Fast, Lightroom-compatible RAW photo editor (binary release)
+retroarch-joypad-autoconfig-git|source|recipe|https://github.com/libretro/retroarch-joypad-autoconfig|RetroArch joypad autoconfig files
+ripgrep|nix|-|https://github.com/BurntSushi/ripgrep|Search code while respecting .gitignore
+rumb|source|recipe|https://github.com/HANCORE-linux/rumb|Read-only dashboard of pending updates and current problems on Arch and Omarchy
+samsung-galaxy-book-go-5g-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU and modem firmware for the Samsung Galaxy Book Go 5G
+samsung-galaxy-book-go-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, GPU, video and modem firmware for the Samsung Galaxy Book Go
+samsung-galaxy-book-s-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU and modem firmware for the Samsung Galaxy Book S
+samsung-galaxy-book2-go-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU, video and modem firmware for the Samsung Galaxy Book2 Go
+samsung-galaxy-book2-w737-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, video and modem firmware for the Samsung Galaxy Book2 W737
+samsung-galaxy-book4-edge-14-support|source|recipe|https://github.com/omacom/omarchy-pkgs|Hardware support for the Samsung Galaxy Book4 Edge 14 not yet carried upstream
+samsung-galaxy-book4-edge-15-firmware|source|recipe|https://downloadcenter.samsung.com/content/DR/202507/20250721081640119/BASW-A4325A01_1063.zip|Audio DSP, compute DSP, GPU and video firmware for the Samsung Galaxy Book4 Edge 15
+samsung-galaxy-book4-edge-firmware|source|recipe|https://downloadcenter.samsung.com/content/DR/202411/20241106081449539/BASW-A4231A01_1063.zip|Audio DSP, compute DSP and GPU firmware for the Samsung Galaxy Book4 Edge
+schist-bin|source|recipe|https://github.com/Infrawrench/schist|Layered image editor with PSD and Affinity support (binary release)
+shibumi-shell|source|recipe|https://github.com/HANCORE-linux/Shibumi-Shell|Transactional Shibumi desktop shell plugins for Omarchy Quattro
+signed|source|recipe|https://github.com/omacom/signed|Sign PDFs and fill them in with text and dates
+slack-desktop|source|recipe|https://slack.com/downloads|Slack Desktop for Linux
+slap-notes-bin|source|recipe|https://slapnotes.com|Local-first block notes with a wiki-link graph and a built-in AI research agent
+spark-hwmon-dkms|source|recipe|https://github.com/antheas/spark_hwmon|Power, energy and limit telemetry for NVIDIA GB10 systems (DGX Spark) as hwmon sensors (DKMS)
+speakerguardd|source|recipe|https://github.com/aurora-silicon/speakerguardd|Apple speaker feed-forward protection with J700 profile
+speakersafetyd|source|recipe|https://github.com/AsahiLinux/speakersafetyd|Asahi Linux speaker safety daemon
+splinterm|source|recipe|https://github.com/ministry-of-taste/splinterm|Omarchy package recipe
+spotify|source|recipe|https://www.spotify.com|A proprietary music streaming service
+steam|source|recipe|https://steampowered.com|Valve's digital software delivery system
+strata|source|recipe|https://github.com/lgse/strata|Fast, keyboard-first file manager for modern Linux desktops
+sublime-text-4|source|recipe|https://www.sublimetext.com/download|Sophisticated text editor for code, html and prose - stable build
+sunshine|source|recipe|https://app.lizardbyte.dev/Sunshine|Self-hosted game stream host for Moonlight
+supergfxctl|source|recipe|https://gitlab.com/asus-linux/supergfxctl|A utility for Linux graphics switching on Intel/AMD iGPU + nVidia dGPU laptops
+superwhisper-bin|source|recipe|https://superwhisper.com|Local and cloud voice dictation with Superwhisper
+symfony-cli|source|recipe|https://symfony.com|The Symfony client helps developers create and manage Symfony applications.
+systemd-boot-omarchy-signed|source|recipe|https://github.com/systemd/systemd|Omarchy-signed systemd-boot EFI bootloader
+systemd-stub-omarchy|source|recipe|https://github.com/systemd/systemd|systemd's aarch64 UKI stub with header room for 1024 sections, for UKIs that carry many device trees
+t2fanrd|source|recipe|https://github.com/sharpenedblade/T2FanRD|Fan control daemon for Macs with the Apple T2 chip
+t3code-bin|source|recipe|https://t3.codes|Open-source control plane for coding agents
+t3code-nightly-bin|source|recipe|https://t3.codes|Open-source control plane for coding agents (nightly)
+tensaku|source|recipe|https://github.com/jondkinney/tensaku|Modern screenshot annotation tool for Wayland
+thinkpad-t14-amd-touchpad-dkms|source|recipe|-|Synaptics RMI4/SMBus touchpad on ThinkPad T14/P14s Gen 1 and Gen 2 AMD: patched i2c-piix4, rmi_smbus, psmouse (DKMS)
+tiny-dfr|source|recipe|https://github.com/AsahiLinux/tiny-dfr|Asahi Linux Touch Bar (Dynamic Function Row) daemon for Apple Silicon Macs
+tmog-bin|source|recipe|https://tmog.org|Native system monitor and task manager
+tmux|nix|-|https://github.com/tmux/tmux|Keep agent sessions running across terminal disconnects
+tobi-try|source|recipe|https://github.com/tobi/try|Fresh directories for every vibe.
+triforce-lv2|source|recipe|https://github.com/chadmed/triforce|A beamformer LV2 plugin for Apple Silicon laptop microphones
+ttf-ia-writer|source|recipe|https://github.com/iaolo/iA-Fonts|Subset of the fonts provided by iA Writer
+ttf-jetbrains-mono-nerd-basic|source|recipe|https://github.com/ryanoasis/nerd-fonts|Basic JetBrains Mono Nerd Font family
+ttfx|source|recipe|https://github.com/omacom/ttfx|Terminal text effects as a single static binary — Rust port of terminaltexteffects
+tuxedo-drivers-nocompatcheck-dkms|source|recipe|-|TUXEDO Computers kernel module drivers. Compatibility check disabled - works when using identical models from other brands, example being TUXEDO Pulse 14 Gen 4 and Schenker Via 14 Pro (M24)
+typora|source|recipe|https://typora.io|A minimal markdown editor and reader.
+tzupdate|source|recipe|https://github.com/cdown/tzupdate|Set the system timezone based on IP geolocation
+uboot-asahi|source|recipe|-|U-Boot for Apple Silicon Macs (Omarchy build: silent console)
+uboot-aurora|source|recipe|https://github.com/aurora-silicon/u-boot|Aurora common Apple Silicon U-Boot with Neo MTP handoff (Omarchy build: silent console)
+ufw-docker|source|recipe|-|To fix the Docker and UFW security flaw without disabling iptables.
+umu-launcher|source|recipe|https://github.com/Open-Wine-Components/umu-launcher|The Unified Launcher for Windows Games on Linux, to run Proton with fixes outside of Steam
+v4l2-relayd|source|recipe|https://gitlab.com/vicamo/v4l2-relayd|Plays gstreamer sources into v4l2loopback devices.
+vi|source|recipe|https://ex-vi.sourceforge.net|The original ex/vi text editor
+virglrenderer-android|source|recipe|https://gitlab.freedesktop.org/virgl/virglrenderer|Android Bionic virgl_test_server (Venus Vulkan proxy) for aarch64-android
+visual-studio-code-bin|source|recipe|https://code.visualstudio.com|Visual Studio Code (vscode): Editor for building and debugging modern web and cloud applications (official binary version)
+voxtype-bin|source|recipe|https://voxtype.io|Push-to-talk voice-to-text for Linux (pre-built binaries)
+walker|source|recipe|https://github.com/abenz1267/walker|wayland application runner
+wayshare|source|recipe|https://github.com/wesleygrimes/wayshare|Screen sharing server for Hyprland with macOS and RDP support
+wechat-bin|source|recipe|https://linux.weixin.qq.com|WeChat (微信) for Linux, the official client from Tencent
+widevine|source|recipe|https://www.widevine.com|Google DRM content decryption module for Chromium and Firefox
+wlroots0.20|source|recipe|https://gitlab.freedesktop.org/wlroots/wlroots|Modular Wayland compositor library
+wordcraft-bin|source|recipe|https://github.com/storytold/wordcraft|Clean-room word processor in pure Rust that opens and saves Word documents
+wps-office-cn|source|recipe|https://linux.wps.cn|Kingsoft WPS Office, China edition: writer, spreadsheets, presentations and PDF
+wudrivers|source|recipe|https://github.com/birkskyum/wudrivers|Find and download the driver bundle a PC maker publishes on Windows Update
+xiaomi-book-s-firmware|source|recipe|https://github.com/birkskyum/wudrivers|Audio DSP, compute DSP, GPU and modem firmware for the Xiaomi Book S 12.4
+xpadneo|source|recipe|https://github.com/atar-axis/xpadneo|xpadneo udev rules for kernels that ship the Bluetooth Xbox controller module prebuilt
+xpadneo-dkms|source|recipe|https://github.com/atar-axis/xpadneo|Advanced Linux Driver for Xbox One Wireless Gamepad
+yaru-icon-theme|source|recipe|https://github.com/ubuntu/yaru|Yaru default ubuntu theme
+yay|source|recipe|https://github.com/Jguer/yay|Yet another yogurt. Pacman wrapper and AUR helper written in go.
+yt-dlp|source|recipe|https://github.com/yt-dlp/yt-dlp|A youtube-dl fork with additional features and fixes
+yt6801-dkms|source|recipe|https://www.motor-comm.com/product/ethernet-control-chip|Kernel module for Motorcomm YT6801 ethernet controller (DKMS)
+zed|source|recipe|https://zed.dev|A high-performance, multiplayer code editor from the creators of Atom and Tree-sitter
+zen-browser-bin|source|recipe|https://github.com/zen-browser/desktop|Official package for Zen, a privacy-focused, feature packed Firefox-based web browser
+zoxide|nix|-|https://github.com/ajeetdsouza/zoxide|Jump between frequently used directories

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -eu
+root=$(realpath "${DESTDIR:?}")
+unset DESTDIR MAKEFLAGS MFLAGS
+jobs=${JOBS:-$(nproc)}
+export CC=musl-gcc CFLAGS=-Os LDFLAGS=-static TMPDIR=$PWD/src
+
+cd src
+rm -rf git
+cp -a tree/. git
+
+unpack() {
+  local file=${2##*/}
+  if [[ ! -s $file ]]; then
+    curl -fsSL --proto '=https' --retry 3 -o "$file.part" "$2"
+    mv "$file.part" "$file"
+  fi
+  rm -rf "$1"
+  mkdir "$1"
+  tar xf "$file" -C "$1" --strip-components=1 --no-same-owner || { rm "$file"; exit 1; }
+}
+
+http=$(cd ../../curl/src/prefix && pwd)
+unpack make https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz
+
+( cd make
+  # musl lacks GNU glob extensions. Build Make's own glob with C17.
+  make_cv_sys_gnu_glob=no CFLAGS="-Os -std=gnu17" ./configure \
+    --prefix=/usr --disable-nls --without-guile
+  make -j"$jobs"
+)
+make -C git -j"$jobs" CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" \
+  prefix=/usr bindir=/bin gitexecdir=/bin sysconfdir=/etc DESTDIR="$root" INSTALL_STRIP=-s \
+  ZLIB_PATH="$http" CURL_CONFIG="$http/bin/curl-config" \
+  CURL_LDFLAGS="$("$http/bin/curl-config" --static-libs)" \
+  NO_OPENSSL=1 NO_EXPAT=1 NO_GETTEXT=1 NO_ICONV=1 NO_REGEX=1 \
+  NO_PERL=1 NO_PYTHON=1 SCRIPT_PERL=git-cvsserver.perl SCRIPT_PYTHON= \
+  NO_TCLTK=1 NO_GITWEB=1 NO_BASH_COMPLETION=1 \
+  SKIP_DASHED_BUILT_INS=1 INSTALL_SYMLINKS=1 install
+
+rm -rf "$root/usr/share/git-core" "$root/bin/mergetools"
+rmdir "$root/usr/share" "$root/usr"
+rm -f "$root/bin"/{git-shell,git-cvsserver,git-daemon,git-http-backend,git-imap-send} \
+  "$root/bin"/{git-instaweb,git-remote-ftp,git-remote-ftps,scalar}
+# Git's dashed-command cleanup also removes these when both paths are /bin.
+for cmd in receive-pack upload-archive upload-pack; do
+  ln -sf git "$root/bin/git-$cmd"
+done
+install -s make/make "$root/bin/"
+install -Dm644 make/COPYING "$root/src/LICENSE.make"
+install -Dm644 git/COPYING "$root/src/LICENSE.git"
+mkdir -p "$root/etc"
+printf '[init]\n\tdefaultBranch = master\n\ttemplateDir =\n' > "$root/etc/gitconfig"

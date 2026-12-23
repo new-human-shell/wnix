@@ -1,0 +1,21 @@
+tcc fixes the local VLA address bug in TinyCC mob 3d75aa81.
+Toybox 0.8.15 sh.c saves a context with memcpy(&temp, ...). Giving
+memcpy the address of the pointer slot made the shell crash on exit.
+
+Run make tiny run and type "bug" to build tcc with and without this
+change. The installed compiler and its source stay fixed.
+Recheck current mob before proposing the fix upstream. Nothing sent yet.
+
+--- a/tccgen.c
++++ b/tccgen.c
+@@ -5841,6 +5841,10 @@
+             test_lvalue();
+         if (vtop->sym)
+           vtop->sym->a.addrtaken = 1;
++        /* A local VLA stores a pointer in its frame slot. Load it before
++           taking the address, or we return the address of the slot. */
++        if ((vtop->type.t & VT_VLA) && (vtop->r & VT_LVAL))
++            gv(RC_INT);
+         mk_pointer(&vtop->type);
+         gaddrof();
+         break;

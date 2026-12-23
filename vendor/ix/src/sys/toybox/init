@@ -1,0 +1,133 @@
+#!/bin/sh
+# The same interactive session in a VM and in a chroot.
+export HOME=/root USER=root LOGNAME=root SHELL=/bin/sh PATH=/bin
+if [ "${1:-}" = shell ]; then
+  export TERM=${TERM:-xterm-256color} LANG=C.UTF-8 EDITOR=vi PS1='ix # '
+  cd "$HOME" || exit 1
+  . /etc/profile
+  [ ! -d /nix ] || export PATH="$PATH:$HOME/.nix-profile/bin"
+  if [ -x /bin/codex ]; then
+    export SSL_CERT_FILE=/etc/cert.pem
+  fi
+  if [ -x /bin/lord ]; then
+    export PS1='wnix # ' PATH="$PATH:/pkg/nix/default/bin"
+    . /etc/lord.sh
+    printf '\n  ~ @   wnix    /    ix %s    /    root console\n\n' "$(uname -r)"
+    echo '  lord wifi       Join a network     lord packages   Find tools'
+    echo '  lord connect    Start an agent     lord todo       See next steps'
+    echo '  Type lord for the menu. Use Tab there to complete a name.'
+    if [ -s /etc/wnix/preferences ]; then
+      echo "  Install choices: $(tr '\n' ' ' </etc/wnix/preferences)"
+      if grep -Eq '=(pacman|emerge|hyprland|cinnamon)$' /etc/wnix/preferences; then
+        echo '  You are running the console with Nix. See lord todo for saved requests.'
+      fi
+    fi
+    if [ "${2:-}" = boot ] && ! awk '$2 == "00000000" { found=1 } END { exit !found }' /proc/net/route; then
+      for nic in /sys/class/net/*; do
+        [ -e "$nic/phy80211" ] || continue
+        printf '\n  Join Wi-Fi now? [Y/n] '
+        IFS= read -r answer
+        case "$answer" in ''|y|Y|yes) lord wifi ;; esac
+        break
+      done
+    fi
+  else
+    echo "ix   $(uname -r)   $(uname -m)"
+  fi
+  exec /bin/sh -i
+fi
+
+# Linux starts here as PID 1.
+mountpoint -q /dev || mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mkdir -p /dev/pts
+mount -t devpts -o mode=0600 devpts /dev/pts
+ln -s /proc/self/fd /dev/fd
+ln -s /proc/self/fd/0 /dev/stdin
+ln -s /proc/self/fd/1 /dev/stdout
+ln -s /proc/self/fd/2 /dev/stderr
+hostname ix
+# Never persist Wi-Fi control sockets, keys or DHCP lease state across boots.
+mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp
+ifconfig lo 127.0.0.1 up
+if [ -x /etc/wifi-lease ]; then
+  # A built-in Wi-Fi driver may have probed before /lib/firmware was mounted.
+  for dev in /sys/bus/pci/devices/*; do
+    [ -f "$dev/class" ] && [ ! -e "$dev/driver" ] || continue
+    [ "$(cat "$dev/class")" = 0x028000 ] || continue
+    echo "${dev##*/}" > /sys/bus/pci/drivers_probe
+    # Firmware loads asynchronously, before the radio appears in /sys/class/net.
+    for attempt in 1 2 3; do
+      [ -e "$dev/driver" ] && [ ! -d "$dev/ieee80211" ] || break
+      sleep 1
+    done
+  done
+  for nic in /sys/class/net/*; do
+    [ -e "$nic/device" ] && [ ! -e "$nic/phy80211" ] || continue
+    nic=${nic##*/}
+    ifconfig "$nic" up || continue
+    mkdir -p "/tmp/ix-wifi-$nic"
+    dhcp -n -t 2 -i "$nic" -s /etc/wifi-lease &&
+      [ -s "/tmp/ix-wifi-$nic/ip" ] && break
+  done
+fi
+
+# An explicit request to keep work must never silently fall back to RAM.
+stop() {
+  echo 'ix: cannot mount persistent storage, stopping'
+  sync
+  reboot -f
+  exit 1
+}
+if [ "$KEEP" = 1 ]; then
+  mkdir -p -m 700 /mnt || stop
+  mount -t ext4 -o nodev,nosuid /dev/vda /mnt || stop
+  chmod 700 /mnt || stop
+  mkdir -p -m 700 /mnt/ix || stop
+  mount --bind /mnt/ix /root || stop
+  if [ -d /nix ]; then
+    if [ ! -d /mnt/nix ]; then
+      cp -aT /nix /mnt/seed && mv /mnt/seed /mnt/nix || stop
+    fi
+    mount --bind /mnt/nix /nix || stop
+  fi
+  echo 'Keeping /root and any Nix store on /dev/vda'
+fi
+
+tty=/dev/console
+for console in $(cat /sys/class/tty/console/active); do tty=/dev/$console; done
+if [ "$tty" = /dev/tty0 ]; then tty=/dev/tty1; fi
+if [ "$tty" = /dev/ttyS0 ]; then
+  export TERM=xterm-256color
+  stty rows ${ROWS:-24} cols ${COLS:-80} <"$tty"
+fi
+
+# xp may have skipped a volume at boot. Only release mounted ix data paths.
+unmount_data() {
+  [ -f /etc/fstab ] || return 0
+  while read -r mapper path rest; do
+    [ "${mapper#/dev/mapper/ix-}" != "$mapper" ] || continue
+    [ "$mapper" != /dev/mapper/ix-root ] || continue
+    point=$(printf '%b' "$path")
+    [ -b "$mapper" ] && mountpoint -q "$point" || continue
+    umount "$point" || return 1
+  done < /etc/fstab
+}
+
+while :; do
+  setsid -cw /init shell boot <"$tty" >"$tty" 2>&1
+  sync
+  grep -Eq '^[^ ]+ / (ext4|btrfs) ' /proc/mounts || break
+  unmount_data && mount -o remount,ro / && break
+  echo 'ix: could not release mounted filesystems. Close other processes and exit again.'
+  export CODEX=0
+done
+if [ "$KEEP" = 1 ]; then
+  [ ! -d /nix ] || umount /nix
+  umount /root
+  umount /mnt
+fi
+reboot -f
+sleep 5

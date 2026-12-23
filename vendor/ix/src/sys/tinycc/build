@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -eu
+
+pkg=$PWD
+dst=$(realpath "${DESTDIR:?}")
+src=$dst/src
+mkdir -p "$src/tcc/lib"
+cp *.c *.patch "$src"
+install -d "$dst/bin"
+install bootstrap bug "$dst/bin"
+rm -rf src/obj
+mkdir src/obj
+cp -a src/tree/. src/obj/
+cd src/obj
+# The compiler already has the fix. The guest's bug command undoes it.
+patch -R -f --dry-run -p1 < "$pkg/tcc.patch" >/dev/null
+./configure --bindir=/bin --libdir=/lib --tccdir=/lib --includedir=/include --config-musl \
+    --cc="musl-gcc -static" --extra-ldflags=-static \
+    --triplet=x86_64-linux-musl --crtprefix=/lib \
+    --sysincludepaths='{B}/include:/include' --libpaths='{B}:/lib'
+flags="-B$PWD -I$PWD -I$pkg/../musl/src/root/include"
+make -j"${JOBS:-4}" GITHASH=no XFLAGS="$flags" TCCDOCS=
+make GITHASH=no XFLAGS="$flags" DESTDIR="$dst" install
+printf '#!/bin/sh\nexec tcc -static "$@"\n' > "$dst/bin/cc"
+chmod 755 "$dst/bin/cc"
+
+cp *.{c,h,def} COPYING "$src/tcc/"
+cp lib/{libtcc1.c,stdatomic.c,atomic.S,builtin.c,alloca.S,alloca-bt.S,tcov.c,va_list.c,dsohandle.c} "$src/tcc/lib/"

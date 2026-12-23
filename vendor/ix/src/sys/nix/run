@@ -1,0 +1,9 @@
+#!/bin/sh
+export NIX_SSL_CERT_FILE=/nix/cacert
+export NIX_CONFIG="experimental-features = nix-command flakes
+build-users-group ="
+if [ ! -e /nix/var/nix/db/ix-ready ] || [ ! -s /nix/var/nix/db/db.sqlite ]; then
+    /nix/nixbin/nix-store --register-validity < /nix/refs || exit 1
+    touch /nix/var/nix/db/ix-ready || exit 1
+fi
+exec /nix/nixbin/"${0##*/}" "$@"

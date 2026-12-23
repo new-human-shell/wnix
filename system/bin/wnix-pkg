@@ -1,0 +1,29 @@
+#!/bin/sh
+# One reversible profile. Never unpack a distro archive over /.
+set -eu
+profile=/pkg/nix/default
+rev=$(cat /etc/wnix/nixpkgs.rev)
+case ${1:-help} in
+    install|latest)
+        [ "$#" = 2 ] || { echo "Usage: lord pkg $1 NAME" >&2; exit 2; }
+        name=${2#nixpkgs#}
+        case $name in ''|[-.]*|*[!a-zA-Z0-9_.+-]*) echo 'Expected a Nix package name' >&2; exit 2;; esac
+        [ "$1" != latest ] || rev=nixos-unstable
+        mkdir -p /pkg/nix
+        echo "Adding $name to $profile from nixpkgs $rev"
+        exec nix profile add --profile "$profile" "github:NixOS/nixpkgs/$rev#$name"
+        ;;
+    list|history|rollback|remove)
+        if [ ! -e "$profile" ]; then echo 'No profile yet. Try lord packages nix.'; exit 1; fi
+        action=$1
+        shift
+        exec nix profile "$action" --profile "$profile" "$@"
+        ;;
+    pin) echo "$rev" ;;
+    *)
+        echo 'lord pkg install NAME   Add a package from the pinned nixpkgs revision'
+        echo 'lord pkg latest NAME    Follow nixos-unstable for this addition'
+        echo 'lord pkg list | history | rollback | remove NAME | pin'
+        echo 'Packages live in /nix/store. The active profile is /pkg/nix/default.'
+        ;;
+esac

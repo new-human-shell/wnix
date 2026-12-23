@@ -1,0 +1,181 @@
+#!/bin/sh
+# ix runs BusyBox ash. Keep the menu and the non-interactive commands together.
+set -eu
+umask 077
+
+die() { printf 'lord: %s\n' "$*" >&2; exit 1; }
+
+help() {
+    cat <<'HELP'
+  1  wifi       Join a WPA2 network
+  2  connect    Sign in to Codex or Claude Code
+  3  packages   Browse optional software
+  4  pkg        Work with your package manager
+  5  todo       Read the installed roadmap
+
+  Try  lord wifi  or  lord connect codex
+HELP
+}
+
+# ash has filename completion but no programmable completion. Support Tab at
+# the menu itself, without loading an extra shell or putting a TTY in raw mode.
+choose() {
+    printf '\n%s > ' "$1"
+    shift
+    choice=
+    if ! [ -t 0 ]; then
+        IFS= read -r choice || exit 0
+        return
+    fi
+    tab=$(printf '\t') del=$(printf '\177') bs=$(printf '\b')
+    # shellcheck disable=SC3045
+    while IFS= read -rsn 1 key; do
+        case "$key" in
+            '') printf '\n'; return ;;
+            "$del"|"$bs")
+                if [ -n "$choice" ]; then
+                    choice=${choice%?}
+                    printf '\b \b'
+                fi ;;
+            "$tab")
+                matches=
+                for word do
+                    case "$word" in "$choice"*) matches="${matches:+$matches }$word" ;; esac
+                done
+                case "$matches" in
+                    '') printf '\a' ;;
+                    *' '*) printf '\n%s\n> %s' "$matches" "$choice" ;;
+                    *) printf '%s' "${matches#"$choice"}"; choice=$matches ;;
+                esac ;;
+            [a-z0-9]) choice=$choice$key; printf '%s' "$key" ;;
+        esac
+    done
+    exit 0
+}
+
+wireless() {
+    printf 'Scanning for WPA2 personal networks...\n'
+    scan=$(wifi scan) || exit 1
+    # wpa_cli uses tabs between fields and escapes control bytes in SSIDs.
+    networks=$(printf '%s\n' "$scan" | awk -F '\t' '
+        NF == 5 && $4 ~ /\[(WPA2|RSN)-PSK/ && length($5) && !seen[$5]++ { print $5 }
+    ')
+    if [ -n "$networks" ]; then
+        printf '%s\n' "$networks" | awk '{printf "  %2d  %s\n", NR, $0}'
+    else
+        printf 'No supported networks in range. Try a hidden network or run wifi scan.\n'
+    fi
+    printf '  h   Enter a hidden network name\nNetwork number [Enter to cancel] > '
+    IFS= read -r index || exit 0
+    case "$index" in
+        '') exit 0 ;;
+        h|H)
+            printf 'Network name > '
+            IFS= read -r ssid || exit 0
+            [ -n "$ssid" ] || exit 0
+            wifi hidden "$ssid" ;;
+        *[!0-9]*) die 'Use the number beside a network, or h for hidden.' ;;
+        *)
+            encoded=$(printf '%s\n' "$networks" | awk -v n="$index" 'NR == n { print; exit }')
+            [ -n "$encoded" ] || die 'No network with that number.'
+            # Decode wpa_cli escapes only after selection, never in the display.
+            ssid=$(printf '%b' "$(printf '%s' "$encoded" | sed 's/\\"/"/g')")
+            wifi join "$ssid" ;;
+    esac
+}
+
+install_claude() (
+    # SHA256 from https://downloads.claude.ai/claude-code-releases/2.1.352/manifest.json
+    version=2.1.352
+    digest=ab4bf3550a626975d2460a1f779ab86458cb953de7c54e7450af44dee4c5cfcb
+    url=https://downloads.claude.ai/claude-code-releases/$version/linux-x64-musl/claude
+    printf 'Download Claude Code %s from Anthropic (296 MiB) into ~/.local/bin? [y/N] ' "$version"
+    IFS= read -r answer || exit 1
+    case "$answer" in y|Y|yes) ;; *) exit 1 ;; esac
+    dir=$HOME/.local/bin
+    mkdir -p "$dir"
+    file=$(mktemp "$dir/.claude.XXXXXX")
+    trap 'rm -f "$file"' EXIT
+    trap 'exit 1' HUP INT TERM
+    curl --proto '=https' -fSL --progress-bar --retry 2 "$url" -o "$file" ||
+        die 'Download failed. Check your connection with lord wifi.'
+    printf 'Verifying the download...\n'
+    # Use the accelerated hash in the ix Nix payload, without initializing a
+    # package database. Toybox works on builds that omit that payload.
+    if [ -x /nix/nixbin/nix ]; then
+        sum=$(/nix/nixbin/nix --extra-experimental-features nix-command hash file --base16 --type sha256 "$file")
+    else
+        sum=$(toybox sha256sum "$file")
+    fi
+    [ "${sum%% *}" = "$digest" ] || die 'Claude Code checksum mismatch. Download discarded.'
+    chmod 700 "$file"
+    mv "$file" "$dir/claude"
+)
+
+connect() {
+    case "${1-}" in
+        '')
+            printf '  1  codex    OpenAI\n  2  claude   Anthropic\n'
+            choose 'Agent [Tab to complete, Enter to cancel]' codex claude
+            case "$choice" in
+                1) set -- codex ;;
+                2) set -- claude ;;
+                '') exit 0 ;;
+                *) set -- "$choice" ;;
+            esac ;;
+    esac
+    case "$1" in
+        codex)
+            if ! codex login status >/dev/null 2>&1; then
+                printf 'Open the link on another device and enter the code shown by Codex.\n'
+                codex login --device-auth || die 'Sign-in failed. Check lord wifi and your ChatGPT device code settings.'
+            fi ;;
+        claude)
+            PATH=$PATH:$HOME/.local/bin
+            export PATH
+            if ! command -v claude >/dev/null 2>&1; then install_claude; fi
+            if ! claude auth status >/dev/null 2>&1; then
+                printf 'Open the link on another device and paste the returned code at the Claude prompt.\n'
+                claude auth login || die 'Sign-in failed. Check lord wifi and retry.'
+            fi ;;
+        *) die 'Try lord connect codex or lord connect claude.' ;;
+    esac
+    printf 'Signed in. Run %s from your project to start.\n' "$1"
+    if [ -t 0 ]; then
+        printf 'Start %s here as %s? [y/N] ' "$1" "${USER:-root}"
+        IFS= read -r answer || exit 0
+        case "$answer" in y|Y|yes) exec "$1" ;; esac
+    fi
+}
+
+if [ "$#" = 0 ]; then
+    help
+    [ -t 0 ] || exit 0
+    choose 'lord [Tab to complete, Enter to cancel]' wifi connect packages pkg todo
+    case "$choice" in
+        1) set -- wifi ;;
+        2) set -- connect ;;
+        3) set -- packages ;;
+        4) set -- pkg ;;
+        5) set -- todo ;;
+        '') exit 0 ;;
+        *) set -- "$choice" ;;
+    esac
+fi
+action=$1
+shift
+case "$action" in
+    help|-h|--help) help ;;
+    wifi) if [ "$#" -gt 0 ]; then exec wifi "$@"; fi; wireless ;;
+    connect) [ "$#" -le 1 ] || die 'Choose one agent at a time.'; connect "$@" ;;
+    packages) exec /bin/wnix-packages "$@" ;;
+    pkg) exec /bin/wnix-pkg "$@" ;;
+    todo)
+        if [ -f /etc/wnix/preferences ]; then
+            echo "Saved installer choices"
+            cat /etc/wnix/preferences
+            echo
+        fi
+        exec cat /etc/wnix/TODO.md ;;
+    *) die 'Try lord help.' ;;
+esac

@@ -1,0 +1,26 @@
+--- a/tccgen.c
++++ b/tccgen.c
+@@ -4618,6 +4618,7 @@
+                     break;
+             }
+             skip('}');
++            parse_attribute(&ad);
+
+             if (bt) {
+                 t.t = bt;
+@@ -4634,6 +4635,15 @@
+             } else if (pl != (int)pl || nl != (int)nl)
+                 t.t = (LONG_SIZE==8 ? VT_LLONG|VT_LONG : VT_LLONG);
+
++            /* Narrow packed enums, preserving signedness under -funsigned-char. */
++            if (ad.a.packed) {
++                ut = t.t & VT_UNSIGNED;
++                if (in_range(nl, VT_BYTE | ut) && in_range(pl, VT_BYTE | ut))
++                    t.t = VT_BYTE | ut | VT_DEFSIGN;
++                else if (in_range(nl, VT_SHORT | ut) && in_range(pl, VT_SHORT | ut))
++                    t.t = VT_SHORT | ut;
++            }
++
+             /* set type for enum members */
+             for (ss = s->next; ss; ss = ss->next) {
+                 ll = ss->enum_val;

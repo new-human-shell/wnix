@@ -1,0 +1,99 @@
+#!/bin/sh
+set -eu
+die() { echo "ix: $*" >&2; exit 1; }
+
+count=$1 action=$2
+
+plan=$(awk -v n="$count" '
+    !NF || $1 ~ /^#/ {next}
+    $1 !~ /^[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+$/ || seen[$1]++ || !$2 {exit 1}
+    {print; if (++i == n) exit}
+    END {if (n && i != n) exit 1}
+' logos) || die "expected $count distinct ports and URLs"
+if [ "$action" = plan ]; then echo "$plan"; exit; fi
+
+export IX=$PWD
+ports=$(echo "$plan" | awk '{print $1}')
+export ports
+last=$(echo "$ports" | tail -n 1)
+case $action in
+    installer|iso) [ "$last" = sys/xp ] || die 'expected sys/xp last in conveniences' ;;
+esac
+# xp locks this same directory around its own prepare and read steps.
+case $action in
+    installer|iso|clean|distclean)
+        exec 8<.
+        flock -x 8 ;;
+esac
+case $action in
+    get|update|clean|distclean) job=$action ;;
+    *) job=build ;;
+esac
+
+# Use one xp checkout for the package, the host application and the live media.
+unset IX_XP
+if [ "$last" = sys/xp ] && [ "$job" = build ]; then
+    if [ -n "${XP:-}" ] || [ -x ../xp/bin/xp ]; then
+        IX_XP=$(realpath -e "${XP:-../xp}") || die "cannot find xp"
+        [ -x "$IX_XP/bin/xp" ] || die "expected $IX_XP/bin/xp"
+        export IX_XP
+    fi
+    xp=${IX_XP:-$IX/src/sys/xp/src/tree}
+fi
+for port in $ports; do
+    make -s -C "src/$port" "$job" || die "$job failed in src/$port"
+done
+case $job in
+    get|update) exit ;;
+    clean|distclean)
+        rm -rf mnt
+        rm -f build/ix.iso
+        rmdir build 2>/dev/null || :
+        exit ;;
+esac
+
+export DESTDIR=$IX/mnt
+rm -rf mnt
+mkdir mnt
+for port in $ports; do
+    cp -a "src/$port/src/root/." mnt/
+    if [ -x "src/$port/install" ]; then (cd "src/$port" && ./install); fi
+done
+bin/stage-profile mnt
+
+case $action in
+    build)  exit ;;
+    installer|iso)
+        [ -x mnt/bin/codex ] && [ -s mnt/etc/cert.pem ] || die 'missing Codex or CA certificates'
+        flock -s 8
+        "$xp/libexec/xp-deploy" --check-source "$DESTDIR"
+        # Older xp checkouts expose only the two explicit interface targets.
+        if [ "$action" = installer ] && ! grep -q '^installer:' "$xp/Makefile"; then
+            action=${UI:-tui}
+            case $action in gui|tui) ;; *) die 'choose UI=gui or UI=tui' ;; esac
+        fi
+        ISO=${ISO:-build/ix.iso}
+        case $ISO in /*) ;; *) ISO=$IX/$ISO ;; esac
+        exec make -C "$xp" "$action" IX="$IX" XP_SOURCE="$DESTDIR" ISO="$ISO" ;;
+    chroot) exec bin/enter mnt ;;
+    again)  exec bin/enter mnt /bin/bootstrap ;;
+esac
+
+cd mnt
+if [ -d src/ix ]; then
+    find . ! -path ./boot/initrd
+else
+    find . -path ./boot -prune -o -print
+fi | cpio -o -H newc -R 0:0 > boot/initrd
+case $action in
+    run) net=none
+         args=
+         if [ -f boot/cmdline ]; then args=$(cat boot/cmdline); fi
+         if [ "$count" -ge 7 ]; then net=user,model=e1000; fi
+         set --
+         if [ -f /lib/bios-256k.bin ]; then set -- -L /lib; fi
+         exec qemu-system-x86_64 -cpu max -m "${RAM:-3072}" -no-reboot \
+             "$@" -nographic -nic "$net" -device virtio-rng-pci \
+             -kernel boot/linux -initrd boot/initrd \
+             -append "console=ttyS0 quiet $args ${APPEND:-}" ;;
+esac

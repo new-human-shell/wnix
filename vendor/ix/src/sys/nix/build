@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -eu
+mkdir -p "$DESTDIR"/{nix,bin}
+install run "$DESTDIR/nix/"
+cp -a src/tree/store "$DESTDIR/nix/"
+awk 'NR==1 || n==0 {print; getline; getline; getline; print; getline; print; n=$0; next} {print; n--}' src/tree/.reginfo > "$DESTDIR/nix/refs"
+cd "$DESTDIR/nix"
+mkdir -p var/nix/gcroots
+for type in 'nix-[0-9]*' 'nss-cacert-*'; do
+    set -- store/*-$type
+    test "$#" = 1 && test -d "$1" || exit 1
+    case "$type" in
+        nix-*) ref=nix; ln -s "/nix/$1/bin" nixbin ;;
+        *) ref=certs; ln -s "/nix/$1/etc/ssl/certs/ca-bundle.crt" cacert ;;
+    esac
+    ln -s "/nix/$1" "var/nix/gcroots/ix-$ref"
+done
+for cmd in store/*-nix-[0-9]*/bin/*; do
+    ln -s ../nix/run "../bin/${cmd##*/}"
+done
+# The seeded build uses shell options supplied by ash.
+ln -s "../nix/$(echo store/*-busybox-*/bin/ash)" ../bin/sh

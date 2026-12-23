@@ -1,0 +1,17 @@
+bat|sharkdp/bat|Read source with syntax highlighting and Git annotations
+btop|aristocratos/btop|Watch CPU, memory, disks and network
+delta|dandavison/delta|Read highlighted Git diffs
+direnv|direnv/direnv|Load project environments when you change directories
+eza|eza-community/eza|List a directory with Git status
+fd|sharkdp/fd|Find files by name, extension or path
+fzf|junegunn/fzf|Pick files and commands with a fuzzy finder
+gh|cli/cli|Open pull requests and manage GitHub forks from the terminal
+helix|helix-editor/helix|Edit code in a modal terminal editor
+jq|jqlang/jq|Extract fields from JSON and agent logs
+just|casey/just|Run project commands from a justfile
+lazygit|jesseduffield/lazygit|Review, stage and commit changes in a terminal UI
+ollama|ollama/ollama|Run local models for agents (separate model download)
+opencode|anomalyco/opencode|Use a terminal coding agent with multiple providers
+ripgrep|BurntSushi/ripgrep|Search code while respecting .gitignore
+tmux|tmux/tmux|Keep agent sessions running across terminal disconnects
+zoxide|ajeetdsouza/zoxide|Jump between frequently used directories

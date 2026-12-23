@@ -1,0 +1,7 @@
+# An empty IMAGE_PATH_IS_RECURSIVE limits IMAGE_PATH searches to each directory.
+export IMAGE_PATH_IS_RECURSIVE="${IMAGE_PATH_IS_RECURSIVE-1}"
+
+# Keep even short manual pages open at the top of the screen.
+if [ -z "${MANPAGER:-}" ] && [ "${PAGER:-less}" = less ] && command -v less >/dev/null 2>&1; then
+    export MANPAGER='less -c -+F'
+fi

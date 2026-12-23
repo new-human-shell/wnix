@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -eu
+root=$(realpath "${DESTDIR:?}")
+unset DESTDIR MAKEFLAGS MFLAGS
+jobs=${JOBS:-$(nproc)}
+export CC=musl-gcc CFLAGS=-Os LDFLAGS=-static TMPDIR=$PWD/src
+
+cd src
+rm -rf curl
+cp -a tree/. curl
+
+unpack() {
+  local file=${2##*/}
+  if [[ ! -s $file ]]; then
+    curl -fsSL --proto '=https' --retry 3 -o "$file.part" "$2"
+    mv "$file.part" "$file"
+  fi
+  rm -rf "$1"
+  mkdir "$1"
+  tar xf "$file" -C "$1" --strip-components=1 --no-same-owner || { rm "$file"; exit 1; }
+}
+
+unpack zlib https://zlib.net/fossils/zlib-1.3.2.tar.gz
+unpack tls  https://cdn.openbsd.org/pub/OpenBSD/LibreSSL/libressl-4.4.1.tar.gz
+
+# Keep the static libraries for clients that follow.
+http=$PWD/prefix
+rm -rf prefix
+( cd zlib
+  ./configure --static --prefix="$http"
+  make -j"$jobs" install
+)
+( cd tls
+  ./configure --prefix="$http" --with-openssldir=/etc --disable-shared --disable-tests
+  make -C include install
+  for lib in crypto ssl; do make -C "$lib" -j"$jobs" install; done
+  install -d "$http/lib/pkgconfig"
+  install -m644 libcrypto.pc libssl.pc openssl.pc "$http/lib/pkgconfig/"
+)
+( cd curl
+  [[ -x configure ]] || autoreconf -fi
+  PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$http/lib/pkgconfig" ./configure \
+    --prefix="$http" --disable-shared --disable-docs --disable-manual \
+    --disable-{ftp,ipfs,ldap,ldaps,rtsp,dict,telnet,tftp,pop3,imap} \
+    --disable-{smtp,gopher,mqtt,websockets} \
+    --without-{brotli,zstd,libpsl,libidn2,nghttp2,nghttp3,ngtcp2} \
+    --with-openssl="$http" --with-zlib="$http" \
+    --with-ca-bundle=/etc/cert.pem --without-ca-path
+  make -C lib -j"$jobs" install-libLTLIBRARIES
+  make -C include install
+  make -C src -j"$jobs" curl_LDFLAGS=-all-static install-binPROGRAMS
+  make install-binSCRIPTS
+)
+install -Ds "$http/bin/curl" "$root/bin/curl"
+install -Dm644 zlib/LICENSE "$root/src/LICENSE.zlib"
+install -Dm644 tls/COPYING "$root/src/LICENSE.libressl"
+install -Dm644 curl/COPYING "$root/src/LICENSE.curl"

@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Type = Package
+Target = base
+
+[Action]
+Description = Restoring the ix payload and executable modes
+When = PostTransaction
+Depends = tar
+Exec = /bin/sh -ec "tar -xpf /opt/wnix.tar -C / && rm /opt/wnix.tar /etc/pacman.d/hooks/wnix-payload.hook"

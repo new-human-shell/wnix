@@ -1,0 +1,27 @@
+#!/bin/sh
+# DHCP hook. Leave unrelated wired interfaces alone.
+d=/tmp/ix-wifi-$interface
+if [ "$1" = bound ] || [ "$1" = renew ]; then
+    [ -n "$ip" ] || exit 1
+    ifconfig "$interface" "$ip" netmask "${subnet:-255.255.255.0}" up || exit 1
+    if [ -n "$router" ]; then
+      route del default dev "$interface" 2>/dev/null
+      route add default gw "${router%% *}" dev "$interface" || exit 1
+    fi
+    if [ -n "$dns" ]; then
+      [ -f "$d/before" ] || cp /etc/resolv.conf "$d/before"
+      for ns in $dns; do echo "nameserver $ns"; done > "$d/resolv"
+      cat "$d/resolv" > /etc/resolv.conf
+    fi
+    echo "$ip" > "$d/ip"
+fi
+if [ "$1" = deconfig ]; then
+    if [ -f "$d/ip" ]; then
+      route del default dev "$interface" 2>/dev/null
+      ifconfig "$interface" 0.0.0.0
+      if [ -f "$d/before" ] && cmp -s "$d/resolv" /etc/resolv.conf; then
+        cat "$d/before" > /etc/resolv.conf
+      fi
+      rm -f "$d/before" "$d/resolv" "$d/ip"
+    fi
+fi

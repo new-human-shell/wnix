@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+(cd "$DESTDIR" && cpio -idu --no-preserve-owner) < src/tree/dirs
+(cd / && cpio -pdu --no-preserve-owner "$DESTDIR") < src/tree/files

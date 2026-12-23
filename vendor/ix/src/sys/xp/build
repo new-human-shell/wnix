@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -eu
+root=${DESTDIR:?}
+mkdir -p "$root"/{bin,lib/ix,src}
+
+limine=$PWD/src/limine
+if [[ ! -s $limine/BOOTX64.EFI ]]; then
+  work=$(mktemp -d "$PWD/src/.limine.XXXXXX")
+  trap 'rm -rf "$work"' EXIT
+  curl -fsSL --proto '=https' --retry 3 \
+    https://github.com/Limine-Bootloader/Limine/releases/download/v12.11.3/limine-binary.tar.xz \
+    -o "$work/limine.tar.xz"
+  mkdir "$work/tree"
+  tar -xf "$work/limine.tar.xz" -C "$work/tree" --strip-components=1
+  test -s "$work/tree/BOOTX64.EFI"
+  mv "$work/tree" "$limine"
+fi
+install -m644 "$limine/BOOTX64.EFI" "$root/lib/ix/"
+cp "$limine"/{limine-bios-cd.bin,limine-bios.sys,limine-uefi-cd.bin} "$root/lib/"
+cat "$limine"/{LICENSE,3RDPARTY.md} > "$root/src/LICENSE.limine"
+cp iso.c burn.c subvolume.c "$limine/limine-bios-hdd.h" "$root/src/"
+
+export TMPDIR=$PWD/src
+mkdir -p src/headers
+for inc in /usr/include/{linux,asm-generic} /usr/include/{,x86_64-linux-gnu/}asm; do
+  if [[ -d $inc ]]; then ln -sfn "$inc" src/headers/; fi
+done
+for cmd in iso burn; do
+  musl-gcc -Os -static -s -idirafter src/headers -I"$limine" "$cmd.c" -o "$root/bin/$cmd"
+done
+musl-gcc -Os -static -s -idirafter "$IX/src/sys/linux/src/root/include" \
+  -idirafter src/headers subvolume.c -o "$root/lib/ix/subvolume"

@@ -1,0 +1,112 @@
+#!/bin/sh
+# The catalog is data. Never run a PKGBUILD or a command from a search result.
+set -eu
+catalog=/etc/wnix/catalog.txt
+
+usage() {
+    cat <<'HELP'
+  lord packages agent          Search names and descriptions offline
+  lord packages omarchy-agent  Browse Omarchy agent integrations
+  lord packages nix            List tools available through Nix
+  lord packages all            Browse the complete index
+  lord packages show herdr     Find a project and its Omarchy recipe
+  lord packages install fzf    Add a tool to your Nix profile
+  lord packages fork omawrite  Print fork links without changing anything
+
+  "source" entries are references. Porting may require Arch or a desktop.
+HELP
+}
+
+fail() { printf 'lord packages: %s\n' "$1" >&2; exit 1; }
+
+# The ix base has no pager. Keep a full search readable on a 24-row console.
+page() {
+    if [ "$paged" = no ]; then cat; return; fi
+    n=0
+    while IFS= read -r line; do
+        if [ "$n" = 9 ]; then
+            printf 'Enter for more, q to quit > '
+            IFS= read -r answer < /dev/tty || break
+            case $answer in q|Q) break ;; esac
+            n=0
+        fi
+        printf '%s\n' "$line"
+        n=$((n+1))
+    done
+}
+
+case ${1:-} in
+    -h|--help|help) usage; exit ;;
+    show|fork|install)
+        [ "$#" = 2 ] || fail "try lord packages $1 NAME"
+        case $2 in
+            claude) key=claude-code ;;
+            codex) key=openai-codex ;;
+            pi) key=pi-coding-agent ;;
+            *[!a-zA-Z0-9._+-]*|'') fail 'invalid package name' ;;
+            *) key=$2 ;;
+        esac
+        row=$(awk -F '|' -v key="$key" '$1 == key {print; exit}' "$catalog")
+        [ -n "$row" ] || fail 'unknown package. Try lord packages TERM.'
+        IFS='|' read -r name channel kind project summary <<ROW
+$row
+ROW
+        if [ "$1" = install ] && [ "$channel" = nix ]; then
+            exec /bin/wnix-pkg install "nixpkgs#$name"
+        fi
+        printf '%s\n%s\n' "$name" "$summary"
+        if [ "$kind" = script ]; then
+            printf 'Code      %s\n' "$project"
+        elif [ "$project" != - ]; then
+            printf 'Project   %s\n' "$project"
+        fi
+        if [ "$kind" = recipe ]; then
+            IFS=' ' read -r _ base < "$catalog"
+            printf 'Recipe    %s/%s\n' "$base" "$name"
+        fi
+        if [ "$1" = fork ]; then
+            if [ "$kind" = script ]; then
+                echo 'Fork project    https://github.com/omacom/omarchy/fork'
+                printf 'Edit bin/%s in your fork.\n' "$name"
+                exit 0
+            fi
+            case $project in
+                https://github.com/*/*/*) ;;
+                https://github.com/*/*) printf 'Fork project    %s/fork\n' "$project" ;;
+            esac
+            if [ "$kind" = recipe ]; then
+                echo 'Fork recipes    https://github.com/omacom/omarchy-pkgs/fork'
+                printf 'Edit pkgbuilds/%s/PKGBUILD in your fork. Review it before building.\n' "$name"
+            fi
+            exit 0
+        fi
+        case $channel in
+            nix) printf 'Install   lord packages install %s\n' "$name" ;;
+            connect)
+                case $name in openai-codex) agent=codex ;; claude-code) agent=claude ;; esac
+                printf 'Start     lord connect %s\n' "$agent" ;;
+            source) printf 'Source only. Try lord packages fork %s\n' "$name" ;;
+        esac
+        [ "$1" != install ] || fail 'no Nix install mapping for this entry'
+        ;;
+    *)
+        [ "$#" -le 1 ] || fail 'quote a multi-word search'
+        if [ "$#" = 0 ]; then
+            echo 'Tools for the terminal'
+            echo
+        fi
+        paged=no
+        if [ "$#" -gt 0 ] && [ -t 0 ] && [ -t 1 ]; then paged=yes; fi
+        # Treat the search term literally, even if it contains a regexp.
+        awk -F '|' -v word="${1:-}" '
+            BEGIN { word = tolower(word) }
+            /^#/ { next }
+            word == "" && $1 !~ /^(claude-code|openai-codex|opencode|herdr|fzf|lazygit|ripgrep|tmux)$/ { next }
+            word == "nix" && $2 != "nix" { next }
+            word != "nix" && word != "all" && word != "" && !index(tolower($1 " " $5), word) { next }
+            { printf "  %-18s %-7s %s\n", $1, $2, $5; found = 1 }
+            END { if (!found) print "No matches. Try lord packages agent or lord packages nix." }
+        ' "$catalog" | page
+        if [ "$#" = 0 ]; then echo; usage; fi
+        ;;
+esac

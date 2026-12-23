@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+set -eu
+
+pkg=$PWD
+dst=$(realpath "${DESTDIR:?}")
+cd "$dst"
+mkdir -p bin dev etc proc root sys tmp usr/bin
+chmod 1777 tmp
+chmod 700 root
+ln -s ../../bin/env usr/bin/env
+echo root:x:0:0:root:/root:/bin/sh > etc/passwd
+echo root:x:0: > etc/group
+echo '127.0.0.1 localhost ix' > etc/hosts
+touch etc/resolv.conf
+install "$pkg/init" .
+
+cd "$pkg/src"
+rm -rf obj
+mkdir -p obj/headers
+cp -a tree/. obj/
+cd obj
+for fix in blkid case; do
+    if ! patch -Rf --dry-run -p1 < "$pkg/$fix.patch" >/dev/null; then
+        patch -f -p1 < "$pkg/$fix.patch"
+    fi
+done
+
+hostcc=${HOSTCC:-cc}
+cc=musl-gcc
+cflags="-idirafter $PWD/headers"
+ldflags=-static
+if ! command -v "$cc" >/dev/null; then
+    musl=$pkg/src/musl
+    work=$PWD/musl
+    prefix=$work/prefix
+    mkdir -p "$musl" "$work"
+    (
+        cd "$musl"
+        "$IX/bin/get" sys/musl get
+        cd "$work"
+        echo 'build musl for sys/toybox'
+        CC="$hostcc" "$musl/src/tree/configure" --prefix="$prefix" \
+            --disable-shared --enable-wrapper
+        make -s -j"${JOBS:-4}" DESTDIR= \
+            WRAPCC_GCC="$hostcc" WRAPCC_CLANG="$hostcc" install
+    )
+    cc=$prefix/bin/musl-gcc
+    [[ -x $cc ]] || cc=$prefix/bin/musl-clang
+
+    # Keep wrapped host compilers from picking host libc headers or libraries.
+    cflags="-nostdinc $cflags"
+    ldflags+=" -L$prefix/lib"
+    # New GCC versions link libatomic automatically.
+    if "$hostcc" -fno-link-libatomic -x c -c /dev/null -o /dev/null >/dev/null 2>&1; then
+        ldflags+=' -fno-link-libatomic'
+    fi
+fi
+
+# Stage Linux userspace headers from the host compiler's include search path.
+includes=$(LC_ALL=C "$hostcc" -v -E -x c /dev/null -o /dev/null 2>&1)
+while read -r dir; do
+    for name in linux asm asm-generic mtd scsi; do
+        if [[ -d $dir/$name && ! -e headers/$name ]]; then
+            ln -s "$dir/$name" headers/
+        fi
+    done
+done < <(sed -n '/^#include <\.\.\.> search starts here:$/,/^End of search list\.$/{ /^ /p; }' <<< "$includes")
+
+export CC=$cc HOSTCC=$hostcc CFLAGS=$cflags LDFLAGS=$ldflags CPUS=${JOBS:-4}
+printf 'CONFIG_%s=y\n' SH ROUTE STTY VI TR AWK DHCP DHCPD > options
+make defconfig KCONFIG_ALLCONFIG=options
+make toybox
+# The encrypted boot script uses case to parse the command line and fstab.
+./toybox sh "$pkg/case-test" > case.result
+sh "$pkg/case-test" | diff -u - case.result
+install toybox "$dst/bin"
+# xp expects /bin/box to be a regular file.
+ln "$dst/bin/toybox" "$dst/bin/box"
+for name in $(./toybox); do
+    case $name in sha*sum) continue;; esac
+    ln -s toybox "$dst/bin/$name"
+done
+
+src=$dst/src/toybox
+mkdir -p "$src/generated"
+cp -a LICENSE lib toys.h .config "$src/"
+cp generated/*.h "$src/generated/"
+sed -n '/^FILES="/,/^"$/p' generated/build.sh | sed '1d;$d' > "$src/files"
+grep -qw main.c "$src/files"
+cp -a --parents $(cat "$src/files") "$src/"
+find toys -name '*.h' -exec cp -a --parents -t "$src" {} +

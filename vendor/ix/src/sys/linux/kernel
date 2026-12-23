@@ -1,0 +1,42 @@
+#!/bin/sh
+# Two real translation units, with the headers used by this exact kernel.
+d=$(mktemp -d) || exit 1
+cc=${CC:-tcc}
+echo "Work in $d"
+
+if [ "$1" = next ]; then
+  cp -R /src/tcc "$d" && cd "$d/tcc" || exit 1
+  patch -p1 < /src/packed.patch || exit 1
+  cc -I. tcc.c -o "$d/tcc-next" -lm -ldl -lpthread || exit 1
+  cc=$d/tcc-next
+  for sign in -fsigned-char -funsigned-char; do
+    "$cc" -static "$sign" /src/packed.c -o "$d/test" && "$d/test" || exit 1
+  done
+  echo 'Packed enum tests passed.'
+fi
+
+cd /src/linux || exit 1
+# Use the GNU compatibility branch of compiler_types.h for this probe.
+# These are include paths and macros, not a complete set of Kbuild flags.
+compile() {
+  "$cc" -nostdinc -Iarch/x86/include -Iarch/x86/include/generated \
+    -Iinclude -Iarch/x86/include/uapi -Iarch/x86/include/generated/uapi \
+    -Iinclude/uapi -Iinclude/generated/uapi -include linux/compiler-version.h \
+    -include linux/kconfig.h -include linux/compiler_types.h -D__KERNEL__ \
+    -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 \
+    -DKBUILD_MODNAME='"ix"' -DKBUILD_BASENAME='"ix"' -D__KBUILD_MODNAME=ix \
+    -c "$1" -o "$2"
+}
+
+compile lib/ctype.c "$d/ctype.o" || exit 1
+"$cc" -static /src/table.c "$d/ctype.o" -o "$d/table" || exit 1
+"$d/table" > "$d/ctype" || exit 1
+cd "$d" || exit 1
+cmp ctype /src/linux/ctype || exit 1
+echo 'lib/ctype.c matches all 256 bytes in the host kernel object.'
+if [ "$1" = main ] || [ "$1" = next ]; then
+  cd /src/linux || exit 1
+  compile init/main.c "$d/main.o"
+else
+  echo 'Try kernel main, then kernel next.'
+fi

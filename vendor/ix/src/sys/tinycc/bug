@@ -1,0 +1,20 @@
+#!/bin/sh
+# The only difference between these compilers is tcc.patch.
+dir=$(mktemp -d) || exit 1
+trap 'rm -rf "$dir"' EXIT
+cp -R /src/tcc "$dir" && cd "$dir/tcc" || exit 1
+cc -I. tcc.c -o after -lm -ldl -lpthread || exit 1
+patch -R -p1 < /src/tcc.patch || exit 1
+cc -I. tcc.c -o before -lm -ldl -lpthread || exit 1
+for c in before after; do
+  expected=0
+  if [ "$c" = before ]; then expected=1; fi
+  for t in why vla-test; do
+    ./"$c" -static "/src/$t.c" -o "$t" || exit 1
+    ./"$t"
+    status=$?
+    echo "$c $t exited $status (expected $expected)"
+    [ "$status" = "$expected" ] || exit 1
+  done
+done
+echo "Reproduced and fixed. See /src/tcc.patch."

@@ -1,0 +1,15 @@
+base
+linux
+mkinitcpio
+mkinitcpio-archiso
+python
+dosfstools
+efibootmgr
+btrfs-progs
+cryptsetup
+tar
+gptfdisk
+networkmanager
+wpa_supplicant
+linux-firmware-intel
+wireless-regdb

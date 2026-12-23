@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+install -Dm644 src/tree/.download "${DESTDIR:?}/etc/cert.pem"

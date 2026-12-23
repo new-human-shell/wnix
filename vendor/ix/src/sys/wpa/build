@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -eu
+root=$(realpath "${DESTDIR:?}")
+unset DESTDIR MAKEFLAGS MFLAGS
+jobs=${JOBS:-$(nproc)}
+export CC=musl-gcc CFLAGS=-Os LDFLAGS=-static TMPDIR=$PWD/src
+
+cd src
+rm -rf wpa
+cp -a tree/. wpa
+
+unpack() {
+  local file=${2##*/}
+  if [[ ! -s $file ]]; then
+    curl -fsSL --proto '=https' --retry 3 -o "$file.part" "$2"
+    mv "$file.part" "$file"
+  fi
+  rm -rf "$1"
+  mkdir "$1"
+  tar xf "$file" -C "$1" --strip-components=1 --no-same-owner || { rm "$file"; exit 1; }
+}
+
+unpack nl  https://downloads.openwrt.org/sources/libnl-tiny-2025.03.19~c0df580a.tar.zst
+
+# Some musl-gcc installations lack the Linux user API headers.
+mkdir -p headers
+for inc in /usr/include/{linux,asm-generic} /usr/include/{,x86_64-linux-gnu/}asm; do
+  if [[ -d $inc ]]; then ln -sfn "$inc" headers/; fi
+done
+CFLAGS+=" -ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables"
+CFLAGS+=" -ffile-prefix-map=$PWD=. -I$PWD/nl/include -idirafter $PWD/headers"
+( cd nl
+  "$CC" $CFLAGS -c *.c
+  ar rcs libnl-tiny.a *.o
+)
+CFLAGS+=" -D_GNU_SOURCE"
+LDFLAGS+=" -L$PWD/nl -Wl,--gc-sections -s"
+dir=wpa/wpa_supplicant
+cat > "$dir/.config" <<'CONF'
+CONFIG_DRIVER_NL80211=y
+CONFIG_LIBNL_TINY=y
+CONFIG_CTRL_IFACE=y
+CONFIG_TLS=internal
+CONFIG_INTERNAL_LIBTOMMATH=y
+CONFIG_AP=y
+CONFIG_NO_CONFIG_WRITE=y
+CONFIG_NO_CONFIG_BLOBS=y
+CONFIG_NO_GITVER=y
+CONFIG_NO_STDOUT_DEBUG=y
+CONFIG_NO_WMM_AC=y
+CONFIG_NO_ROBUST_AV=y
+CONFIG_NO_RRM=y
+CONFIG_NO_TKIP=y
+CONFIG_NO_WEP=y
+CONF
+cp ../wifi-key.c "$dir/wpa_passphrase.c"
+make -C "$dir" -j"$jobs" wpa_supplicant wpa_cli wpa_passphrase
+install -d "$root/bin"
+install "$dir"/{wpa_supplicant,wpa_cli} ../wifi "$root/bin/"
+install "$dir/wpa_passphrase" "$root/bin/wifi-key"
+install -D ../wifi-lease "$root/etc/wifi-lease"
+install -Dm644 ../wifi-key.c "$root/src/wifi-key.c"
+install -Dm644 wpa/README "$root/src/LICENSE.wpa"
+file=lgpl-2.1.txt
+if [[ ! -s $file ]]; then
+  curl -fsSL --retry 3 -o "$file.part" "https://www.gnu.org/licenses/old-licenses/$file"
+  mv "$file.part" "$file"
+fi
+install -Dm644 "$file" "$root/src/LICENSE.libnl-tiny"
+
+# Intel AX211 (SO/GF). Keep these next to the driver names requested by Linux.
+firmware() {
+  local base=https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261124
+  local file=${1##*/} digest
+  if [[ ! -s $file ]]; then
+    curl -fsSL --proto '=https' --retry 3 -o "$file.part" "$base/$1"
+    mv "$file.part" "$file"
+  fi
+  digest=$(sha256sum "$file")
+  if [[ ${digest%% *} != "$2" ]]; then
+    echo "Unexpected SHA256 for $file" >&2
+    rm -f "$file"
+    exit 1
+  fi
+  install -Dm644 "$file" "$root/${3:-lib/firmware}/$file"
+}
+firmware intel/iwlwifi/iwlwifi-so-a0-gf-a0-89.ucode fb3025e8033cd3e5a2872f3edbd475dc7d8a046041def6aae01e8db8cc6f3795
+firmware intel/iwlwifi/iwlwifi-so-a0-gf-a0.pnvm 1597d11ad821a8e0c313c8bcac6201522407b10f60c78740bc057fac7f148d62
+firmware LICENSES/LICENCE.iwlwifi_firmware 16d5040c7cf851fc693b7542e20870935b99802533ea1bfd231c377a2305e5c5 src

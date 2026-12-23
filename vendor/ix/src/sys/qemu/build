@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -eu
+set -o pipefail
+root=$(realpath "${DESTDIR:?}")
+port=$PWD
+base=https://dl-cdn.alpinelinux.org/alpine/v3.24
+mkdir -p "$root"/{bin,lib,src}
+install ix "$root/bin"
+cd src
+export TMPDIR=$PWD
+
+get() {
+  local file=${1##*/}
+  if [[ ! -s $file ]]; then
+    curl -fsSL --proto '=https' --retry 3 -o "$file.part" "$1"
+    mv "$file.part" "$file"
+  fi
+}
+
+unpack() {
+  tar --no-same-owner --warning=no-unknown-keyword -xzf "$1" -C work --exclude='.*'
+  tar --warning=no-unknown-keyword -xOzf "$1" .PKGINFO
+}
+
+rm -rf work
+mkdir work
+{
+  if [[ -f tree/.download ]]; then
+    unpack tree/.download
+  elif [[ -f tree/.PKGINFO ]]; then
+    cat tree/.PKGINFO
+  fi
+  while read -r pkg; do
+    file=${pkg##*/}.apk
+    get "$base/${pkg%/*}/x86_64/$file"
+    unpack "$file"
+  done < "$port/packages"
+} | sed -nE '/^(pkgname|pkgver|url|license) = /p' > "$root/src/LICENSE.qemu-packages"
+
+for license in GPL-2.0-only LGPL-2.1-only; do
+  get "https://raw.githubusercontent.com/spdx/license-list-data/main/text/$license.txt"
+  cp "$license.txt" "$root/src/LICENSE.$license"
+done
+
+# The archive may have lost its single leading usr directory.
+for dir in tree/usr tree work/usr; do
+  qemu=$PWD/$dir/bin/qemu-system-x86_64
+  [[ ! -f $qemu ]] || break
+done
+
+install "$qemu" "$root/bin"
+cp work/usr/share/qemu/{bios-256k.bin,bios-microvm.bin,kvmvapic.bin,linuxboot_dma.bin,\
+qboot.rom,vgabios-stdvga.bin,efi-e1000.rom} "$root/lib/"
+
+# Ask the loader which files this emulator actually needs.
+cd work
+cp -L lib/ld-musl-x86_64.so.1 "$root/lib/"
+lib/ld-musl-x86_64.so.1 --library-path lib:usr/lib --list "$qemu" |
+  awk '$3 ~ /^(lib|usr\/lib)\// { print $3 }' |
+  while read -r file; do cp -L "$file" "$root/lib/"; done

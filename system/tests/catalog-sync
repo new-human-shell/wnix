@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Refresh the offline index from clean Omarchy Git checkouts.
+
+Run system/tests/catalog-sync /path/to/omarchy-pkgs /path/to/omarchy and review the diff.
+Read recipe text as data only. Never source a PKGBUILD.
+"""
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+if len(sys.argv) != 3:
+    sys.exit(__doc__)
+repo = Path(sys.argv[1]).resolve()
+omarchy = Path(sys.argv[2]).resolve()
+out = Path(__file__).resolve().parents[1] / "etc/wnix"
+
+
+def git(*args, cwd=repo):
+    return subprocess.check_output(["git", *args], cwd=cwd, text=True).strip()
+
+
+def field(text, key, fallback):
+    value = re.search(rf"^{key}=([^\n]+)$", text, re.M)
+    if not value:
+        return fallback
+    raw = value[1].strip()
+    if len(raw) > 1 and raw[0] in "'\"" and raw[-1] == raw[0]:
+        raw = raw[1:-1]
+    if any(c in raw for c in "$`|\\") or not raw.isprintable():
+        return fallback
+    return raw.strip()
+
+
+if git("status", "--porcelain", "--", "pkgbuilds", "LICENSE"):
+    sys.exit("Use a clean checkout")
+rev = git("rev-parse", "HEAD")
+tools = {}
+for line in Path(__file__).with_name("catalog-tools").read_text().splitlines():
+    key, project, summary = line.split("|")
+    tools[key] = (f"https://github.com/{project}", summary)
+
+recipes = {}
+rows = [f"# https://github.com/omacom/omarchy-pkgs/tree/{rev}/pkgbuilds"]
+for path in git("ls-tree", "-r", "--name-only", "HEAD", "pkgbuilds").splitlines():
+    match = re.fullmatch(r"pkgbuilds/([a-zA-Z0-9_+.-]+)/PKGBUILD", path)
+    if not match:
+        continue
+    name = match[1]
+    text = (repo / path).read_text()
+    desc = field(text, "pkgdesc", "Omarchy package recipe")
+    url = field(text, "url", "-").rstrip("/")
+    if not re.fullmatch(r"https://[a-zA-Z0-9._~+/-]+", url):
+        url = "-"
+    recipes[name] = (url, desc)
+if not recipes:
+    sys.exit("No Omarchy recipes found")
+# Omarchy bundles account management, session restoration and other agent
+# integrations as shell commands, so they are absent from the recipe list.
+if (omarchy / "LICENSE").read_bytes() != (repo / "LICENSE").read_bytes():
+    sys.exit("Review the upstream licenses before refreshing the catalog")
+runtime = git("rev-parse", "HEAD", cwd=omarchy)
+commands = {}
+for path in git("ls-tree", "-r", "--name-only", "HEAD", "bin", cwd=omarchy).splitlines():
+    if not re.fullmatch(r"bin/omarchy-agent[a-zA-Z0-9-]*", path):
+        continue
+    text = git("show", f"HEAD:{path}", cwd=omarchy)
+    summary = field(text, "# omarchy:summary", "Omarchy agent helper")
+    commands[Path(path).name] = (f"https://github.com/omacom/omarchy/blob/{runtime}/{path}", summary)
+if not commands:
+    sys.exit("No Omarchy agent commands found")
+
+for name, (url, desc) in sorted((recipes | tools | commands).items()):
+    channel = "nix" if name in tools else "source"
+    if name in ("openai-codex", "claude-code"):
+        channel = "connect"
+    kind = "recipe" if name in recipes else "-"
+    if name in commands:
+        kind = "script"
+    rows.append(f"{name}|{channel}|{kind}|{url}|{desc}")
+(out / "catalog.txt").write_text("\n".join(rows) + "\n")
+(out / "catalog.LICENSE").write_text((repo / "LICENSE").read_text())
+print(f"{len(recipes)} recipes, {len(commands)} agent commands and {len(tools)} Nix tools")

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -eu
+mkdir -p "${DESTDIR:?}/bin"
+# Keep the CLI's companion executables alongside it for local tools and sessions.
+install src/tree/bin/* src/tree/{codex-path/rg,codex-resources/bwrap} "$DESTDIR/bin/"
+
+version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' src/tree/codex-package.json)
+mkdir -p "src/${version:?}"
+for name in LICENSE NOTICE; do
+  file=src/$version/$name
+  if [[ ! -s $file ]]; then
+    curl -fsSL --proto '=https' --retry 3 -o "$file.part" \
+      "https://raw.githubusercontent.com/openai/codex/rust-v$version/$name"
+    mv "$file.part" "$file"
+  fi
+  install -Dm644 "$file" "$DESTDIR/src/$name.codex"
+done

@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -eu
+set -o pipefail
+
+# Kconfig generates its lexer and parser on the host. Honor Kbuild overrides.
+missing=()
+[[ -v LEX ]] || command -v flex >/dev/null || missing+=(flex)
+[[ -v YACC ]] || command -v bison >/dev/null || missing+=(bison)
+if [[ ${missing[*]-} ]]; then
+    printf 'ix: sys/linux needs host tools on PATH: %s\n' "${missing[*]}" >&2
+    exit 1
+fi
+
+pkg=$PWD
+dst=$(realpath "${DESTDIR:?}")
+src=$dst/src/linux
+mkdir -p "$src" "$dst/include"
+tree=$(realpath src/tree)
+k=$PWD/src/obj
+linux=(make -s -C "$tree" ARCH=x86 O="$k" -j"${JOBS:-4}")
+"${linux[@]}" KCONFIG_ALLCONFIG="$pkg/config" allnoconfig
+"${linux[@]}" bzImage headers
+
+install -Dm644 "$k/arch/x86/boot/bzImage" "$dst/boot/linux"
+echo mac80211_hwsim.radios=0 > "$dst/boot/cmdline"
+cp -a "$k"/usr/include/{linux,asm,asm-generic,mtd,scsi} "$dst/include/"
+find "$dst/include" -name '.*.cmd' -delete
+install -Dm755 "$pkg/kernel" "$dst/bin/kernel"
+install -m644 "$pkg/table.c" "$dst/src/"
+
+# Keep both translation units, their exact headers and a reference for the first.
+cd "$tree"
+cp --parents init/main.c lib/ctype.c COPYING LICENSES/preferred/GPL-2.0 \
+  LICENSES/exceptions/Linux-syscall-note "$src/"
+cd "$k"
+cp --parents .config include/generated/autoconf.h "$src/"
+awk '$1 ~ /\.h$/ { print $1 }' init/.main.o.cmd lib/.ctype.o.cmd |
+  sort -u | while read -r file; do
+    path=${file#"$tree/"}
+    [[ $path != /* && $path != *..* ]] || exit 1
+    install -Dm644 "$file" "$src/$path"
+  done
+objcopy -O binary -j .rodata lib/ctype.o "$src/ctype"
+[[ $(stat -c%s "$src/ctype") = 256 ]]

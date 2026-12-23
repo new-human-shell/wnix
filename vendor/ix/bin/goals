@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+die() { echo "ix: $*" >&2; exit 1; }
+
+case ${1:-} in
+    qemu-*) [ "$#" -eq 1 ] || die 'choose one QEMU target'
+            set -- "${1#qemu-}" run ;;
+esac
+
+level= action=
+for goal do
+    case $goal in
+        tiny|network|universal|conveniences)
+            [ -z "$level" ] || die 'choose one system'
+            level=$goal ;;
+        plan|get|update|again|run|chroot|installer|iso|clean|distclean)
+            [ -z "$action" ] || die 'choose one action'
+            action=$goal ;;
+        *) die "unknown goal $goal" ;;
+    esac
+done
+
+case $action in
+    again) level=${level:-tiny} ;;
+    installer|iso)
+        level=${level:-conveniences}
+        [ "$level" = conveniences ] || die "use make $action with conveniences" ;;
+    clean|distclean) ;;
+    *) level=${level:-universal} ;;
+esac
+printf '%s %s\n' "${action:-build}" "$level"

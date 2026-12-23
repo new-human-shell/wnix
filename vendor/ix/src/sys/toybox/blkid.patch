@@ -1,0 +1,11 @@
+--- a/toys/other/blkid.c
++++ b/toys/other/blkid.c
+@@ -52,6 +52,7 @@ struct fstype {
+   {"adfs", 0xadf5, 2, 0xc00, 0,0,0},
+   {"bfs", 0x1badface, 4, 0, 0,0,0},
+-  {"btrfs", 0x4D5F53665248425FULL, 8, 65600, 65803, 256, 65819},
++  // Btrfs superblock at 64 KiB: magic, filesystem UUID and label.
++  {"btrfs", 0x4D5F53665248425FULL, 8, 65536+64, 65536+32, 256, 65536+299},
+   {"cramfs", 0x28cd3d45, 4, 0, 0, 16, 48},
+   {"f2fs", 0xF2F52010, 4, 1024, 1132, 512, 0x47c},
+   {"iso9660", 0x444301, 3, 0x8000, 0x832d, 32, 0x8028},

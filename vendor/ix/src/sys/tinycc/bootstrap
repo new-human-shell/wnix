@@ -1,0 +1,50 @@
+#!/bin/sh
+# Build a static musl subset, TinyCC twice and Toybox from prepared sources.
+d=$(mktemp -d) || exit 1
+echo "Building musl in $d"
+cd /src/musl || exit 1
+mkdir "$d/o" || exit 1
+build() {
+  tcc -nostdinc -D_XOPEN_SOURCE=700 -Iarch/x86_64 -Iarch/generic \
+      -Iobj -Isrc/include -Isrc/internal -Iinclude -c "$@" || exit 1
+}
+build -DCRT crt/crt1.c -o "$d/crt1.o"
+build -DCRT crt/x86_64/crti.s -o "$d/crti.o"
+build -DCRT crt/x86_64/crtn.s -o "$d/crtn.o"
+n=0
+for src in $(cat inputs); do
+  n=$((n+1))
+  build "$src" -o "$d/o/$n.o"
+done
+tcc -ar rcs "$d/libc.a" "$d/o"/*.o || exit 1
+
+mkdir "$d/r" && cd "$d/r" || exit 1
+tcc -I/src/tcc -c /src/tcc/lib/* || exit 1
+tcc -ar rcs "$d/libtcc1.a" *.o || exit 1
+cc=tcc
+link() {
+  "$cc" -static -nostdlib -I. "$d/crt1.o" "$d/crti.o" "$@" \
+    "$d/libc.a" "$d/libtcc1.a" "$d/crtn.o" || exit 1
+}
+echo "Rebuilding TinyCC twice against $n musl objects"
+cd /src/tcc || exit 1
+link tcc.c -o "$d/one"
+cc=$d/one
+link tcc.c -o "$d/tcc"
+cmp "$d/one" "$d/tcc" || exit 1
+echo "Identical."
+cc=$d/tcc
+link /src/80.c -o "$d/80"
+"$d/80" || exit 1
+link /src/vla-test.c -o "$d/vla"
+"$d/vla" || exit 1
+cd /src/toybox || exit 1
+link -w -funsigned-char lib/*.c @files -o "$d/toybox"
+"$d/toybox" --version || exit 1
+"$d/toybox" sh -c '
+  words=(first second)
+  declare -A names=([key]=value)
+  [ "${words[1]}" = second ] && [ "${names[key]}" = value ] &&
+    [ "$(compgen -W "first second" fi)" = first ]
+' || exit 1
+"$d/toybox" sh -c 'echo "Hello from the new shell." && echo 78 | cat'
