@@ -34,9 +34,24 @@ crypt() {
     fi
 }
 
-# No udev in ix. Match one GPT partition by its kernel PARTUUID or LUKS header.
+# Neither udev nor /dev/disk symlinks are available yet. Use the same label
+# semantics as the installer and refuse ambiguous matches.
+label_of() {
+    if [ -x /lib/loader ]; then
+        /lib/loader --library-path /lib /bin/probe -p -s "$1" -o value "$2"
+    else
+        /bin/probe -p -s "$1" -o value "$2"
+    fi
+}
+
 find_partition() {
-    printf '%s\n' "$2" | grep -qE '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$' || return 1
+    case "$1" in
+        PARTLABEL=*) field=PART_ENTRY_NAME ;;
+        LABEL=*) field=LABEL ;;
+        *) return 1 ;;
+    esac
+    wanted=${1#*=}
+    case "$wanted" in ''|*[!a-zA-Z0-9_.+-]*) return 1 ;; esac
     source=
     wait=30
     while [ "$wait" -gt 0 ]; do
@@ -44,14 +59,10 @@ find_partition() {
             [ -f "$device/partition" ] || continue
             node=/dev/${device##*/}
             [ -b "$node" ] || continue
-            if [ "$1" = PARTUUID ]; then
-                grep -qix "PARTUUID=$2" "$device/uevent" || continue
-            else
-                found=$(crypt luksUUID "$node" 2>/dev/null) || continue
-                [ "$found" = "$2" ] || continue
-            fi
+            found=$(label_of "$field" "$node" 2>/dev/null) || continue
+            [ "$found" = "$wanted" ] || continue
             if [ -n "$source" ]; then
-                echo "ix: multiple partitions share $1 $2" >&2
+                echo "ix: multiple partitions share $1" >&2
                 return 1
             fi
             source=$node
@@ -60,13 +71,13 @@ find_partition() {
         sleep 1
         wait=$((wait - 1))
     done
-    echo "ix: could not find $1 $2" >&2
+    echo "ix: could not find $1" >&2
     return 1
 }
 
 unlock() {
-    find_partition LUKS "$1" || return 1
-    printf 'ix: unlocking %s (LUKS UUID %s) for %s\n' "$source" "$1" "$3"
+    find_partition "$1" || return 1
+    printf 'ix: unlocking %s (%s) for %s\n' "$source" "$1" "$3"
     crypt open --type luks "$source" "$2" >"$tty" 2>&1 || return 1
 
     # devtmpfs provides dm-N even if libdevmapper expects udev to create the alias.
@@ -84,7 +95,7 @@ unlock() {
 set -f
 for arg in $(cat /proc/cmdline); do
     case $arg in
-        xp.luks=*) uuid=${arg#*=} ;;
+        xp.luks=*) encrypted=${arg#*=} ;;
         root=*) root=${arg#*=} ;;
         rootfstype=*) type=${arg#*=} ;;
         rootflags=*) flags=${arg#*=} ;;
@@ -93,8 +104,8 @@ done
 set +f
 case ${type:-} in ext4|btrfs) ;; *) fail 'the boot entry needs an ext4 or Btrfs root' ;; esac
 case ${root:-} in
-    /dev/mapper/ix-root) unlock "$uuid" ix-root / || fail 'could not unlock the ix root' ;;
-    PARTUUID=*) find_partition PARTUUID "${root#*=}" || fail 'could not find the ix root'
+    /dev/mapper/ix-root) unlock "$encrypted" ix-root / || fail 'could not unlock the ix root' ;;
+    PARTLABEL=*|LABEL=*) find_partition "$root" || fail 'could not find the ix root'
                 root=$source ;;
     *) fail 'invalid ix root device' ;;
 esac
@@ -106,9 +117,12 @@ mount_data() {
     target=/newroot$point
     [ -d "$target" ] && [ "$(realpath -e "$target")" = "$target" ] || return 1
     name=${mapper##*/}
-    uuid=$(awk -v name="$name" '$1 == name && $2 ~ /^UUID=/ {print substr($2,6)}' /newroot/etc/crypttab)
-    [ "$name" = "ix-$uuid" ] || return 1
-    unlock "$uuid" "$name" "$point" || return 1
+    spec=$(awk -v name="$name" '$1 == name {print $2}' /newroot/etc/crypttab)
+    case "$spec" in
+        /dev/disk/by-label/*) spec=LABEL=${spec##*/} ;;
+        /dev/disk/by-partlabel/*) spec=PARTLABEL=${spec##*/} ;;
+    esac
+    unlock "$spec" "$name" "$point" || return 1
     fs=$(blkid -s TYPE -o value "$mapper")
     case $fs in
         ext4|btrfs) mount -t "$fs" -o "$options" "$mapper" "$target" && return 0 ;;

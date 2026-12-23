@@ -10,10 +10,12 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 from xp_mounts import data_mounts
+from xp_efi import grub_entry
 from xp_storage import (
     ESP_TYPE, FILESYSTEMS, InstallError, Partition, block, check_boot_directory,
     check_btrfs_device, check_empty, check_source, crypt_image, mounts, probe,
-    require_guid, require_unique_partuuid, run, whole_mount,
+    require_guid, require_unique_partuuid, run, whole_mount, boot_label,
+    check_desktop, CINNAMON_ARCHIVE, require_esp_space,
 )
 
 
@@ -36,10 +38,12 @@ def install_options(root_mount, root_device, filesystem, uuid, luks_uuid):
         tags = probe(Path("/dev") / backing[0].name) if len(backing) == 1 else {}
         if tags.get("TYPE") != "crypto_LUKS" or tags.get("UUID", "").lower() != luks_uuid:
             raise InstallError("The root mapper does not match the selected LUKS UUID")
-        return f"xp.luks={luks_uuid} root=/dev/mapper/ix-root {options}", subvolume
+        spec = boot_label(Path("/dev") / backing[0].name)
+        return f"xp.luks={spec} root=/dev/mapper/ix-root {options}", subvolume, spec
     part = Partition.read(root_device)
     require_unique_partuuid(part)
-    return f"root=PARTUUID={part.partuuid} {options}", subvolume
+    spec = boot_label(part.path)
+    return f"root={spec} {options}", subvolume, spec
 
 
 def copy_payload(source, staging):
@@ -72,14 +76,15 @@ def copy_payload(source, staging):
         directory.chmod(mode)
 
 
-def write_tables(staging, filesystem, uuid, esp_uuid, luks_uuid, subvolume, data):
+def write_tables(staging, filesystem, spec, esp_spec, encrypted_root, subvolume, data):
     root_options = "defaults" + ("," + subvolume if subvolume else "")
-    filesystems = [f"UUID={uuid} / {filesystem} {root_options} 0 0\n",
-                   f"UUID={esp_uuid} /boot vfat noauto,umask=0077 0 0\n"]
-    encrypted = [f"ix-root UUID={luks_uuid} none luks\n"] if luks_uuid else []
+    root = "/dev/mapper/ix-root" if encrypted_root else spec
+    filesystems = [f"{root} / {filesystem} {root_options} 0 0\n",
+                   f"{esp_spec} /boot vfat noauto,umask=0077 0 0\n"]
+    encrypted = [f"ix-root {spec} none luks\n"] if encrypted_root else []
     for volume in data:
         (staging / volume.path.lstrip("/")).mkdir(parents=True, exist_ok=True)
-        encrypted.append(f"{volume.name} UUID={volume.uuid} none luks\n")
+        encrypted.append(f"{volume.name} {volume.spec} none luks\n")
         filesystems.append(f"/dev/mapper/{volume.name} {volume.fstab_path} auto nodev,nosuid 0 0\n")
     fstab = staging / "etc/fstab"
     crypttab = staging / "etc/crypttab"
@@ -91,15 +96,15 @@ def write_tables(staging, filesystem, uuid, esp_uuid, luks_uuid, subvolume, data
 
 
 def write_boot(source, boot, cmdline, initrd):
-    shutil.copyfile(source / "lib/ix/BOOTX64.EFI", boot / "ix.efi")
+    shutil.copyfile(source / "lib/ix/BOOTX64.EFI", boot / "wnix.efi")
     shutil.copyfile(source / "boot/linux", boot / "linux")
     module = ""
     if initrd:
         shutil.copyfile(initrd, boot / "initrd")
-        module = "  module_path: boot():/EFI/ix/initrd\n"
+        module = "  module_path: boot():/EFI/WnixOS/initrd\n"
     config = "serial: yes\ntimeout: 5\n"
-    for label, tty in (("ix", "tty0"), ("ix (serial)", "ttyS0")):
-        config += f"/{label}\n  protocol: linux\n  path: boot():/EFI/ix/linux\n"
+    for label, tty in (("Wnix", "tty0"), ("Wnix (serial)", "ttyS0")):
+        config += f"/{label}\n  protocol: linux\n  path: boot():/EFI/WnixOS/linux\n"
         config += module + f"  cmdline: {cmdline} console={tty} quiet mac80211_hwsim.radios=0\n"
     (boot / "limine.conf").write_text(config)
 
@@ -110,7 +115,28 @@ def move_new(source, destination):
         raise InstallError(f"Destination appeared during installation: {destination}")
 
 
-def deploy(root, esp, source, filesystem, uuid, luks_uuid="", mount=()):
+def install_cinnamon(staging, username, password_fd):
+    desktop = staging / "pkg/arch"
+    desktop.mkdir(parents=True)
+    (staging / "pkg/nix").mkdir(exist_ok=True)
+    print("Unpacking the offline Cinnamon desktop. This may take several minutes.", flush=True)
+    run("tar", "--numeric-owner", "--acls", "--xattrs", "--xattrs-include=security.capability",
+        "--zstd", "-xpf", str(CINNAMON_ARCHIVE), "-C", str(desktop))
+    # Keep the outer mount noexec. This child owns all temporary mounts, so
+    # the temporary bind is gone before staging cleanup, even on failure.
+    setup = """
+        mount --bind "$1" "$1"
+        mount -o remount,bind,exec,nosuid,nodev "$1"
+        exec /usr/local/bin/cinnamon-user "$1" "$2"
+    """
+    with os.fdopen(password_fd, "rb") as secret:
+        subprocess.run(["unshare", "--mount", "--propagation", "private", "--",
+                        "bash", "-eu", "-c", setup, "cinnamon-user", str(desktop), username],
+                       stdin=secret, check=True)
+
+
+def deploy(root, esp, source, filesystem, uuid, luks_uuid="", mount=(),
+           desktop_user=None, desktop_password_fd=None):
     if os.geteuid():
         raise InstallError("Run the installer as root")
     root = Path(root).resolve(strict=True)
@@ -123,18 +149,17 @@ def deploy(root, esp, source, filesystem, uuid, luks_uuid="", mount=()):
     uuid = require_guid(uuid, "root filesystem UUID")
     if luks_uuid:
         luks_uuid = require_guid(luks_uuid, "LUKS UUID")
-    data = data_mounts(mount, luks_uuid)
     root_mount = whole_mount(root)
     esp_mount = whole_mount(esp)
     if root_mount.fstype != filesystem or esp_mount.fstype != "vfat" or esp_mount.fsroot != "/":
         raise InstallError("The mounted root or ESP has an unexpected filesystem")
     if filesystem != "btrfs" and root_mount.fsroot != "/":
         raise InstallError("The ext4 root must be the whole filesystem mount")
-    for mount in mounts():
-        if mount.path != root and mount.path != esp and mount.path.is_relative_to(root):
-            raise InstallError(f"Unexpected mount under the installation root: {mount.path}")
-        if mount.path != esp and mount.path.is_relative_to(esp):
-            raise InstallError(f"Unexpected mount under the ESP: {mount.path}")
+    for active in mounts():
+        if active.path != root and active.path != esp and active.path.is_relative_to(root):
+            raise InstallError(f"Unexpected mount under the installation root: {active.path}")
+        if active.path != esp and active.path.is_relative_to(esp):
+            raise InstallError(f"Unexpected mount under the ESP: {active.path}")
     root_device, _, root_id = block(root_mount.source)
     esp_partition = Partition.read(esp_mount.source)
     if root_id == esp_partition.rdev or esp_partition.gpt_type != ESP_TYPE:
@@ -143,14 +168,18 @@ def deploy(root, esp, source, filesystem, uuid, luks_uuid="", mount=()):
         raise InstallError("The mounted root does not match the selected filesystem UUID")
     if filesystem == "btrfs":
         check_btrfs_device(root_device, uuid)
-    esp_uuid = probe(esp_partition.path).get("UUID", "")
-    if not re.fullmatch(r"[0-9a-fA-F]{4}-[0-9a-fA-F]{4}", esp_uuid):
-        raise InstallError("The EFI System Partition does not have a filesystem UUID")
-    cmdline, subvolume = install_options(root_mount, root_device, filesystem, uuid, luks_uuid)
+    esp_spec = boot_label(esp_partition.path, esp=True)
+    cmdline, subvolume, spec = install_options(root_mount, root_device, filesystem, uuid, luks_uuid)
+    data = data_mounts(mount, spec, desktop_user=desktop_user)
     nested_esp = esp if esp.is_relative_to(root) else None
     check_empty(root, nested_esp)
     check_boot_directory(esp)
 
+    required = check_desktop(source, desktop_user, desktop_password_fd)
+    if required:
+        if shutil.disk_usage(root).free < (6 << 30):
+            raise InstallError("Cinnamon needs at least 6 GiB of available filesystem space.")
+        require_esp_space(shutil.disk_usage(esp).free, required)
     empty_esp = not any(esp.iterdir())
     efi = esp / "EFI"
     efi.mkdir(exist_ok=True)
@@ -158,17 +187,32 @@ def deploy(root, esp, source, filesystem, uuid, luks_uuid="", mount=()):
         staging = Path(path)
         with tempfile.TemporaryDirectory(prefix=".xp.", dir=efi) as boot_path:
             boot = Path(boot_path)
-            initrd = crypt_image(source, staging) if luks_uuid or data else None
+            initrd = crypt_image(source, staging)
             copy_payload(source, staging)
-            write_tables(staging, filesystem, uuid, esp_uuid, luks_uuid, subvolume, data)
+            if desktop_user:
+                install_cinnamon(staging, desktop_user, desktop_password_fd)
+            preferences = staging / "etc/wnix/preferences"
+            if preferences.is_file():
+                for manager in ("pacman", "emerge"):
+                    if desktop_user and manager == "pacman":
+                        continue
+                    if f"manager={manager}" in preferences.read_text().splitlines():
+                        run(str(source / "bin/wnix-seed"), str(staging), manager)
+            write_tables(staging, filesystem, spec, esp_spec, bool(luks_uuid), subvolume, data)
             write_boot(staging, boot, cmdline, initrd)
+            if desktop_user:
+                run("/usr/local/bin/wnix-cinnamon-boot", str(staging), str(boot))
+                for name in ("desktop-linux", "desktop-initrd"):
+                    if not (boot / name).stat().st_size:
+                        raise InstallError(f"Missing desktop boot file: {name}")
+            (boot / "grub.cfg").write_bytes(grub_entry(esp_spec.removeprefix("LABEL=")))
             if initrd == staging / "crypt-initrd":
                 initrd.unlink()
             # Recheck mounts and collisions immediately before publishing.
             if whole_mount(root) != root_mount or whole_mount(esp) != esp_mount:
                 raise InstallError("A destination mount changed during installation")
             check_boot_directory(esp)
-            target_boot = efi / "ix"
+            target_boot = efi / "WnixOS"
             target_boot.mkdir()
             try:
                 for path in staging.iterdir():
@@ -178,13 +222,13 @@ def deploy(root, esp, source, filesystem, uuid, luks_uuid="", mount=()):
                 for path in (staging / "boot").iterdir():
                     move_new(path, root / "boot" / path.name)
                 os.sync()
-                for name in ("linux", "initrd", "limine.conf", "ix.efi"):
+                for name in ("linux", "initrd", "desktop-linux", "desktop-initrd", "limine.conf", "wnix.efi", "grub.cfg"):
                     if (boot / name).exists():
                         move_new(boot / name, target_boot / name)
                 if empty_esp:
                     with tempfile.TemporaryDirectory(prefix=".xp-fallback.", dir=efi) as path:
                         fallback = Path(path)
-                        shutil.copyfile(target_boot / "ix.efi", fallback / "BOOTX64.EFI")
+                        shutil.copyfile(target_boot / "wnix.efi", fallback / "BOOTX64.EFI")
                         shutil.copyfile(target_boot / "limine.conf", fallback / "limine.conf")
                         move_new(fallback, efi / "BOOT")
                 os.sync()
@@ -192,10 +236,10 @@ def deploy(root, esp, source, filesystem, uuid, luks_uuid="", mount=()):
                 print("xp: Install stopped after publishing started. Inspect both destinations.",
                       file=sys.stderr)
                 raise
-    print("ix installed.", flush=True)
+    print("Wnix installed.", flush=True)
     boot = Path(__file__).with_name("xp-boot")
     if subprocess.run([boot, esp]).returncode:
-        print(f"xp: ix is installed on disk. To retry boot registration, mount the ESP "
+        print(f"xp: Wnix is installed on disk. To retry boot registration, mount the ESP "
               f"({esp_partition.path}) and pass its mount path to xp boot.", file=sys.stderr)
         return 2
 
@@ -212,7 +256,9 @@ def main():
     parser.add_argument("filesystem")
     parser.add_argument("uuid", metavar="ROOT_FS_UUID")
     parser.add_argument("luks_uuid", nargs="?", default="")
-    parser.add_argument("--mount", nargs=2, action="append", default=[], metavar=("LUKS_UUID", "PATH"))
+    parser.add_argument("--mount", nargs=2, action="append", default=[], metavar=("LUKS_LABEL", "PATH"))
+    parser.add_argument("--desktop-user", help=argparse.SUPPRESS)
+    parser.add_argument("--desktop-password-fd", type=int, help=argparse.SUPPRESS)
     return deploy(**vars(parser.parse_args(args)))
 
 

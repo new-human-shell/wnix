@@ -18,8 +18,9 @@ if [ "${1:-}" = shell ]; then
     echo '  Type lord for the menu. Use Tab there to complete a name.'
     if [ -s /etc/wnix/preferences ]; then
       echo "  Install choices: $(tr '\n' ' ' </etc/wnix/preferences)"
-      if grep -Eq '=(pacman|emerge|hyprland|cinnamon)$' /etc/wnix/preferences; then
-        echo '  You are running the console with Nix. See lord todo for saved requests.'
+      echo '  Manage packages with lord pkg help.'
+      if grep -Eq '^desktop=(hyprland|cinnamon)$' /etc/wnix/preferences; then
+        echo '  Your desktop choice is saved. See lord todo for desktop support.'
       fi
     fi
     if [ "${2:-}" = boot ] && ! awk '$2 == "00000000" { found=1 } END { exit !found }' /proc/net/route; then

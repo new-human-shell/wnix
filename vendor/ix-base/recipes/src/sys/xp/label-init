@@ -1,0 +1,147 @@
+#!/bin/sh
+# PID 1 until the ix root and any encrypted data filesystems are mounted.
+export PATH=/bin LC_ALL=C DM_DISABLE_UDEV=1 OPENSSL_CONF=/dev/null
+
+mount -t devtmpfs devtmpfs /dev || exit 1
+exec </dev/console >/dev/console 2>&1
+
+fail() {
+    printf 'ix: %s\nPress Enter to reboot.\n' "$*" >&2
+    read -r answer </dev/console
+    reboot -f
+    while :; do sleep 60; done
+}
+
+mount -t proc proc /proc || fail 'could not mount proc'
+mount -t sysfs sysfs /sys || fail 'could not mount sysfs'
+
+tty=/dev/console
+for console in $(cat /sys/class/tty/console/active); do tty=/dev/$console; done
+[ "$tty" != /dev/tty0 ] || tty=/dev/tty1
+[ -c "$tty" ] || tty=/dev/console
+
+crypt() {
+    operation=$1
+    if [ -x /lib/loader ]; then
+        set -- /lib/loader --library-path /lib /bin/cryptsetup "$@"
+    else
+        set -- /bin/cryptsetup "$@"
+    fi
+    if [ "$operation" = open ]; then
+        setsid -cw "$@" <"$tty"
+    else
+        "$@"
+    fi
+}
+
+# Neither udev nor /dev/disk symlinks are available yet. Use the same label
+# semantics as the installer and refuse ambiguous matches.
+label_of() {
+    if [ -x /lib/loader ]; then
+        /lib/loader --library-path /lib /bin/probe -p -s "$1" -o value "$2"
+    else
+        /bin/probe -p -s "$1" -o value "$2"
+    fi
+}
+
+find_partition() {
+    case "$1" in
+        PARTLABEL=*) field=PART_ENTRY_NAME ;;
+        LABEL=*) field=LABEL ;;
+        *) return 1 ;;
+    esac
+    wanted=${1#*=}
+    case "$wanted" in ''|*[!a-zA-Z0-9_.+-]*) return 1 ;; esac
+    source=
+    wait=30
+    while [ "$wait" -gt 0 ]; do
+        for device in /sys/class/block/*; do
+            [ -f "$device/partition" ] || continue
+            node=/dev/${device##*/}
+            [ -b "$node" ] || continue
+            found=$(label_of "$field" "$node" 2>/dev/null) || continue
+            [ "$found" = "$wanted" ] || continue
+            if [ -n "$source" ]; then
+                echo "ix: multiple partitions share $1" >&2
+                return 1
+            fi
+            source=$node
+        done
+        [ -z "$source" ] || return 0
+        sleep 1
+        wait=$((wait - 1))
+    done
+    echo "ix: could not find $1" >&2
+    return 1
+}
+
+unlock() {
+    find_partition "$1" || return 1
+    printf 'ix: unlocking %s (%s) for %s\n' "$source" "$1" "$3"
+    crypt open --type luks "$source" "$2" >"$tty" 2>&1 || return 1
+
+    # devtmpfs provides dm-N even if libdevmapper expects udev to create the alias.
+    [ ! -b "/dev/mapper/$2" ] || return 0
+    for dm in /sys/class/block/dm-*/dm/name; do
+        [ -r "$dm" ] && [ "$(cat "$dm")" = "$2" ] || continue
+        device=${dm%/dm/name}
+        mkdir -p /dev/mapper
+        ln -s "/dev/${device##*/}" "/dev/mapper/$2" || return 1
+        break
+    done
+    [ -b "/dev/mapper/$2" ]
+}
+
+set -f
+for arg in $(cat /proc/cmdline); do
+    case $arg in
+        xp.luks=*) encrypted=${arg#*=} ;;
+        root=*) root=${arg#*=} ;;
+        rootfstype=*) type=${arg#*=} ;;
+        rootflags=*) flags=${arg#*=} ;;
+    esac
+done
+set +f
+case ${type:-} in ext4|btrfs) ;; *) fail 'the boot entry needs an ext4 or Btrfs root' ;; esac
+case ${root:-} in
+    /dev/mapper/ix-root) unlock "$encrypted" ix-root / || fail 'could not unlock the ix root' ;;
+    PARTLABEL=*|LABEL=*) find_partition "$root" || fail 'could not find the ix root'
+                root=$source ;;
+    *) fail 'invalid ix root device' ;;
+esac
+mount -t "$type" -o "rw${flags:+,$flags}" "$root" /newroot || fail 'could not mount the ix root'
+[ -x /newroot/init ] || fail 'the installed root is missing /init'
+
+# The installed tables are the editable mount plan. Only handle ix data entries.
+mount_data() {
+    target=/newroot$point
+    [ -d "$target" ] && [ "$(realpath -e "$target")" = "$target" ] || return 1
+    name=${mapper##*/}
+    spec=$(awk -v name="$name" '$1 == name {print $2}' /newroot/etc/crypttab)
+    case "$spec" in
+        /dev/disk/by-label/*) spec=LABEL=${spec##*/} ;;
+        /dev/disk/by-partlabel/*) spec=PARTLABEL=${spec##*/} ;;
+    esac
+    unlock "$spec" "$name" "$point" || return 1
+    fs=$(blkid -s TYPE -o value "$mapper")
+    case $fs in
+        ext4|btrfs) mount -t "$fs" -o "$options" "$mapper" "$target" && return 0 ;;
+        *) echo "ix: expected ext4 or Btrfs inside $mapper" >&2 ;;
+    esac
+    crypt close "$name"
+    return 1
+}
+while read -r mapper path fs options rest; do
+    case $mapper in /dev/mapper/ix-root) continue ;; /dev/mapper/ix-*) ;; *) continue ;; esac
+    point=$(printf '%b' "$path")
+    if ! mount_data; then
+        printf 'ix: %s is NOT mounted. Type skip to continue without it or press Enter to reboot.\n' "$point"
+        read -r answer <"$tty"
+        [ "$answer" = skip ] || fail "could not mount $point"
+    fi
+done </newroot/etc/fstab
+
+# Box moves devtmpfs to the new root. The installed init mounts proc and sysfs.
+umount /proc || fail 'could not release proc'
+umount /sys || fail 'could not release sysfs'
+exec switch_root -h /newroot /init

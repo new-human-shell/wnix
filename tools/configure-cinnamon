@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Operate only in a freshly pacstrapped, disposable root. No service is started.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $EUID == 0 && $# == 1 ]]
+root=$(realpath -e -- "$1")
+[[ $root != / && -x $root/usr/bin/cinnamon && -x $root/usr/bin/lightdm &&
+   -f $root/usr/share/xsessions/cinnamon.desktop && ! -e $root/etc/wnix-cinnamon ]]
+[[ ! $root -ef / ]]
+umask 022
+etc=$root/etc
+assets=tools/cinnamon
+install -dm755 "$etc"/{lightdm/lightdm.conf.d,sudoers.d,systemd/system,xdg} \
+    "$root"/{ix,nix,pkg/nix,pkg/gentoo,usr/local/bin,usr/local/lib/wnix,usr/local/share/wnix,usr/local/share/applications}
+touch "$etc/wnix-cinnamon"
+echo wnix > "$etc/hostname"
+cat > "$etc/hosts" <<'HOSTS'
+127.0.0.1   localhost
+::1         localhost
+127.0.1.1   wnix.localdomain wnix
+HOSTS
+# NetworkManager writes a fresh resolver configuration after boot.
+rm -f "$etc/resolv.conf" "$etc/machine-id" "$root/var/lib/dbus/machine-id"
+touch "$etc/resolv.conf" "$etc/machine-id"
+ln -sfn /usr/share/zoneinfo/UTC "$etc/localtime"
+echo 'LANG=en_US.UTF-8' > "$etc/locale.conf"
+echo 'en_US.UTF-8 UTF-8' > "$etc/locale.gen"
+echo 'KEYMAP=us' > "$etc/vconsole.conf"
+# shellcheck disable=SC2016
+echo 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' > "$etc/pacman.d/mirrorlist"
+# The mounted /ix tree already contains this desktop at /ix/pkg/arch.
+# Bind only the sibling Nix store and profile, never the desktop itself.
+cat > "$etc/fstab" <<'FSTAB'
+# The initramfs mounts / and /ix.
+/ix/nix       /nix       none bind 0 0
+/ix/pkg/nix   /pkg/nix   none bind 0 0
+FSTAB
+cat > "$etc/lightdm/lightdm.conf.d/60-wnix.conf" <<'LIGHTDM'
+[Seat:*]
+greeter-session=lightdm-gtk-greeter
+user-session=cinnamon
+greeter-hide-users=false
+greeter-show-manual-login=true
+allow-guest=false
+LIGHTDM
+cat > "$etc/lightdm/lightdm-gtk-greeter.conf" <<'GREETER'
+[greeter]
+background=/usr/share/backgrounds/gnome/blobs-d.svg
+theme-name=Adwaita-dark
+icon-theme-name=Papirus-Dark
+font-name=Adwaita Sans 11
+indicators=~host;~spacer;~clock;~spacer;~session;~power
+GREETER
+printf '%%wheel ALL=(ALL:ALL) ALL\n' > "$etc/sudoers.d/10-wnix-wheel"
+chmod 0440 "$etc/sudoers.d/10-wnix-wheel"
+install -m644 "$assets/first-boot-keyring.service" "$etc/systemd/system/wnix-keyring.service"
+install -m644 "$assets/first-boot-nix.service" "$etc/systemd/system/wnix-nix.service"
+install -m644 "$assets/90_wnix.gschema.override" "$root/usr/share/glib-2.0/schemas/"
+install -m644 "$assets/Quick-Start.txt" "$root/usr/local/share/wnix/"
+install -m644 "$assets/wnix-guide.desktop" "$root/usr/local/share/applications/"
+install -m755 "$assets/desktop-pkg" "$root/usr/local/bin/wnix-pkg"
+install -m755 "$assets/ix-command" "$root/usr/local/lib/wnix/"
+# All of these are static executables included in the ix payload.
+for name in codex codex-code-mode-host codex-exec-server rg nix nix-store nix-env; do
+    ln -sfn "/ix/bin/$name" "$root/usr/local/bin/$name"
+done
+ln -sfn /ix/etc/wnix "$etc/wnix"
+# Reuse the console catalog and account flows, retaining the user's desktop HOME.
+# shellcheck disable=SC2016
+sed -e 's|/bin/wnix-|/usr/local/bin/wnix-|g' \
+    -e 's|sum=$(toybox sha256sum|sum=$(sha256sum|' \
+    -e '/^    wifi) /c\    wifi) exec nmtui-connect "$@" ;;' system/bin/lord > "$root/usr/local/bin/lord"
+sed 's|/bin/wnix-pkg|/usr/local/bin/wnix-pkg|g' system/bin/wnix-packages > "$root/usr/local/bin/wnix-packages"
+chmod 0755 "$root/usr/local/bin/"{lord,wnix-packages}
+cat > "$etc/profile.d/wnix.sh" <<'PROFILE'
+export PATH="$PATH:$HOME/.local/bin:/pkg/nix/default/bin"
+if [ -n "${BASH_VERSION:-}" ] && [ -r /ix/etc/lord.sh ]; then . /ix/etc/lord.sh; fi
+PROFILE
+# Build user-independent caches. New machines start with distinct identities.
+mount --rbind /dev "$root/dev"
+chroot "$root" /usr/bin/locale-gen
+chroot "$root" /usr/bin/visudo -c
+chroot "$root" /usr/bin/glib-compile-schemas --strict /usr/share/glib-2.0/schemas/
+chroot "$root" /usr/bin/passwd -l root
+systemctl --root="$root" enable lightdm.service NetworkManager.service bluetooth.service \
+    systemd-timesyncd.service wnix-keyring.service wnix-nix.service
+systemctl --root="$root" set-default graphical.target
+systemctl --root="$root" --global enable pipewire.socket pipewire-pulse.socket wireplumber.service

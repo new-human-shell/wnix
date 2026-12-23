@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Type = Package
+Target = base
+
+[Action]
+Description = Restoring the ix payload and executable modes
+When = PostTransaction
+Depends = tar
+Exec = /bin/sh -ec "tar -xpf /opt/ix.tar -C / && rm /opt/ix.tar /etc/pacman.d/hooks/ix-payload.hook"

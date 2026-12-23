@@ -18,9 +18,9 @@ BootOrder: 0002,000B,00AF
 Boot0002  Inactive HD(1,GPT,{GPT},0x800,0x8000)/\EFI\systemd\systemd-bootx64.efi
 Boot00AF* Live CD PciRoot(0x0)/Pci(0x1,0x0)/CDROM(1,0x0,0x0)
 Boot000B* Ubuntu HD(1,GPT,{GPT},0x800,0x8000)/File(\EFI\ubuntu\shimx64.efi)
-Boot0009* ix HD(1,GPT,{OTHER},0x800,0x8000)/\EFI\ix\ix.efi
+Boot0009* ix HD(1,GPT,{OTHER},0x800,0x8000)/\EFI\WnixOS\wnix.efi
 """
-IX = rf"Boot00A2* ix HD(1,GPT,{GPT.upper()},0x800,0x8000)/\EFI\IX\IX.EFI"
+IX = rf"Boot00A2* Wnix HD(1,GPT,{GPT.upper()},0x800,0x8000)/\EFI\WNIXOS\WNIX.EFI"
 HOOK = b"if [ -f ${config_directory}/custom.cfg ]; then\n  source ${config_directory}/custom.cfg\nfi\n"
 
 
@@ -36,7 +36,7 @@ class FirmwareTest(unittest.TestCase):
         self.vendor = self.esp / "EFI/ubuntu"
         self.vendor.mkdir(parents=True)
         for change in (patch.object(efi, "EFIVARS", self.esp), patch.object(efi, "run"),
-                       patch.object(efi, "probe", return_value={"UUID": "EB70-AB12"})):
+                       patch.object(efi, "probe", return_value={"LABEL": "ESP"})):
             change.start()
             self.addCleanup(change.stop)
         efi.run.return_value = BOOT
@@ -51,7 +51,7 @@ class FirmwareTest(unittest.TestCase):
         efi.register(self.part, self.order, self.entries)
         self.assertEqual(efi.run.call_args_list, [
             call("efibootmgr", "--quiet", "--create-only", "--disk", "/dev/sda",
-                 "--part", "1", "--label", "ix", "--loader", r"\EFI\ix\ix.efi"),
+                 "--part", "1", "--label", "Wnix", "--loader", r"\EFI\WnixOS\wnix.efi"),
             call("efibootmgr", "-v", capture=True),
             call("efibootmgr", "--quiet", "--bootorder", "0002,000B,00AF,00A2"),
         ])
@@ -79,9 +79,9 @@ class FirmwareTest(unittest.TestCase):
         for _ in range(2):
             efi.register_menu(self.esp, self.part, self.order, self.current, self.entries)
         self.assertEqual(config.read_bytes(), HOOK)
-        self.assertEqual(custom.read_bytes(), old + b"\n" + efi.grub_entry("EB70-AB12"))
-        self.assertIn(b"search --no-floppy --fs-uuid --set=root EB70-AB12", custom.read_bytes())
-        self.assertIn(b"chainloader /EFI/ix/ix.efi", custom.read_bytes())
+        self.assertEqual(custom.read_bytes(), old + b"\n" + efi.grub_entry("ESP"))
+        self.assertIn(b"search --no-floppy --label --set=root ESP", custom.read_bytes())
+        self.assertIn(b"chainloader /EFI/WnixOS/wnix.efi", custom.read_bytes())
 
     def test_unknown_manager_other_esp_and_systemd_boot_leave_grub_alone(self):
         (self.vendor / "grub.cfg").write_bytes(HOOK)
@@ -94,9 +94,9 @@ class FirmwareTest(unittest.TestCase):
     def test_missing_hook_conflict_or_symlink_is_never_overwritten(self):
         config = self.vendor / "grub.cfg"
         custom = self.vendor / "custom.cfg"
-        existing = b"menuentry 'ix' { echo existing; }\n"
+        existing = b"menuentry 'Wnix' { echo existing; }\n"
         custom.write_bytes(existing)
-        entry = efi.grub_entry("EB70-AB12")
+        entry = efi.grub_entry("ESP")
         for data in (b"# source $prefix/custom.cfg\n", HOOK, HOOK + existing):
             config.write_bytes(data)
             with self.assertRaises(efi.InstallError):
@@ -115,19 +115,19 @@ class FirmwareTest(unittest.TestCase):
         old = b"menuentry 'other' { echo other; }\n"
         path.write_bytes(old)
         with patch.object(efi.os, "fsync", side_effect=OSError("disk full")), self.assertRaises(OSError):
-            efi.add_custom(self.vendor, efi.grub_entry("EB70-AB12"))
+            efi.add_custom(self.vendor, efi.grub_entry("ESP"))
         self.assertEqual(path.read_bytes(), old)
 
-    def test_only_follow_standard_grub_stub_paths(self):
-        debian = (f"search.fs_uuid {OTHER} root hd0,gpt2\n"
-                  "set prefix=($root)'/boot/grub'\nconfigfile $prefix/grub.cfg\n")
-        fedora = (f"search --no-floppy --fs-uuid --set=dev {OTHER}\n"
-                  "set prefix=($dev)/grub2\nexport $prefix\nconfigfile $prefix/grub.cfg\n")
-        self.assertEqual(efi.grub_stub(debian), (OTHER, "boot/grub"))
-        self.assertEqual(efi.grub_stub(fedora), (OTHER, "grub2"))
-        for malformed in (debian.replace("/boot/", "/../"), fedora.replace("$dev", "$wrong"),
-                          debian.replace("configfile", "malicious\nconfigfile")):
-            self.assertIsNone(efi.grub_stub(malformed))
+    def test_explicit_grub_entry_already_sourced(self):
+        for path in ("/EFI/WnixOS/grub.cfg", "($root)/EFI/WnixOS/grub.cfg", "$prefix/../WnixOS/grub.cfg"):
+            (self.vendor / "grub.cfg").write_text(f"    source {path}\n")
+            efi.register_menu(self.esp, self.part, self.order, self.current, self.entries)
+            self.assertFalse((self.vendor / "custom.cfg").exists())
+
+    def test_reject_unsafe_or_empty_label(self):
+        for label in ("", "EFI 1", "EFI;halt", "($root)", "-f"):
+            with self.assertRaises(efi.InstallError):
+                efi.grub_entry(label)
 
 
 if __name__ == "__main__":

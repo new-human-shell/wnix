@@ -29,6 +29,9 @@ cp "$source/bin/box" "$root/bin/box"
 cp -L "$source/bin/sh" "$root/bin/sh"
 cp "$here/xp-crypt-init" "$root/init"
 cp -L "$cryptsetup" "$root/bin/cryptsetup"
+probe=$(command -v blkid) || die 'util-linux blkid is required'
+cp -L "$probe" "$root/bin/probe"
+chmod 0755 "$root/bin/probe"
 chmod 0755 "$root/init" "$root/bin/sh" "$root/bin/box" "$root/bin/cryptsetup"
 
 for applet in awk blkid cat grep ln mkdir mount realpath reboot setsid sleep switch_root umount; do
@@ -43,7 +46,7 @@ if [ -n "$loader" ]; then
     [ -r "$loader" ] || die "missing ELF interpreter $loader"
     cp -L "$loader" "$root/lib/loader"
     chmod 0755 "$root/lib/loader"
-    LC_ALL=C ldd "$cryptsetup" > "$work/ldd" || die 'cannot find cryptsetup libraries'
+    LC_ALL=C ldd "$cryptsetup" "$probe" > "$work/ldd" || die 'cannot find storage libraries'
     awk '
         $2 == "=>" && $3 == "not" { missing=1 }
         $2 == "=>" && $3 ~ /^\// && $1 !~ /\// { print $1, $3 }

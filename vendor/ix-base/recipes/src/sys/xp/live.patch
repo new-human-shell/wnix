@@ -1,0 +1,184 @@
+--- a/libexec/xp-deploy
++++ b/libexec/xp-deploy
+@@ -9,7 +9,7 @@
+ from pathlib import Path
+ 
+ sys.dont_write_bytecode = True
+-from xp_mounts import data_mounts
++from ix_labels import grub_entry, label_for
+ from xp_storage import (
+     ESP_TYPE, FILESYSTEMS, InstallError, Partition, block, check_boot_directory,
+     check_btrfs_device, check_empty, check_source, crypt_image, mounts, probe,
+@@ -36,10 +36,12 @@
+         tags = probe(Path("/dev") / backing[0].name) if len(backing) == 1 else {}
+         if tags.get("TYPE") != "crypto_LUKS" or tags.get("UUID", "").lower() != luks_uuid:
+             raise InstallError("The root mapper does not match the selected LUKS UUID")
+-        return f"xp.luks={luks_uuid} root=/dev/mapper/ix-root {options}", subvolume
++        spec = label_for(Path("/dev") / backing[0].name)
++        return f"xp.luks={spec} root=/dev/mapper/ix-root {options}", subvolume, spec
+     part = Partition.read(root_device)
+     require_unique_partuuid(part)
+-    return f"root=PARTUUID={part.partuuid} {options}", subvolume
++    spec = label_for(part.path)
++    return f"root={spec} {options}", subvolume, spec
+ 
+ 
+ def copy_payload(source, staging):
+@@ -72,22 +74,17 @@
+         directory.chmod(mode)
+ 
+ 
+-def write_tables(staging, filesystem, uuid, esp_uuid, luks_uuid, subvolume, data):
+-    root_options = "defaults" + ("," + subvolume if subvolume else "")
+-    filesystems = [f"UUID={uuid} / {filesystem} {root_options} 0 0\n",
+-                   f"UUID={esp_uuid} /boot vfat noauto,umask=0077 0 0\n"]
+-    encrypted = [f"ix-root UUID={luks_uuid} none luks\n"] if luks_uuid else []
+-    for volume in data:
+-        (staging / volume.path.lstrip("/")).mkdir(parents=True, exist_ok=True)
+-        encrypted.append(f"{volume.name} UUID={volume.uuid} none luks\n")
+-        filesystems.append(f"/dev/mapper/{volume.name} {volume.fstab_path} auto nodev,nosuid 0 0\n")
++def write_tables(staging, filesystem, root_spec, esp_spec, encrypted, subvolume):
++    options = "defaults" + ("," + subvolume if subvolume else "")
++    root = "/dev/mapper/ix-root" if encrypted else root_spec
+     fstab = staging / "etc/fstab"
+     crypttab = staging / "etc/crypttab"
+     fstab.unlink(missing_ok=True)
+     crypttab.unlink(missing_ok=True)
+-    fstab.write_text("".join(filesystems))
++    fstab.write_text(f"{root} / {filesystem} {options} 0 0\n"
++                     f"{esp_spec} /boot vfat noauto,umask=0077 0 0\n")
+     if encrypted:
+-        crypttab.write_text("".join(encrypted))
++        crypttab.write_text(f"ix-root {root_spec} none luks\n")
+ 
+ 
+ def write_boot(source, boot, cmdline, initrd):
+@@ -123,7 +120,8 @@
+     uuid = require_guid(uuid, "root filesystem UUID")
+     if luks_uuid:
+         luks_uuid = require_guid(luks_uuid, "LUKS UUID")
+-    data = data_mounts(mount, luks_uuid)
++    if mount:
++        raise InstallError("This installer only sets up the ix root and EFI partition")
+     root_mount = whole_mount(root)
+     esp_mount = whole_mount(esp)
+     if root_mount.fstype != filesystem or esp_mount.fstype != "vfat" or esp_mount.fsroot != "/":
+@@ -143,10 +141,8 @@
+         raise InstallError("The mounted root does not match the selected filesystem UUID")
+     if filesystem == "btrfs":
+         check_btrfs_device(root_device, uuid)
+-    esp_uuid = probe(esp_partition.path).get("UUID", "")
+-    if not re.fullmatch(r"[0-9a-fA-F]{4}-[0-9a-fA-F]{4}", esp_uuid):
+-        raise InstallError("The EFI System Partition does not have a filesystem UUID")
+-    cmdline, subvolume = install_options(root_mount, root_device, filesystem, uuid, luks_uuid)
++    esp_spec = label_for(esp_partition.path, esp=True)
++    cmdline, subvolume, root_spec = install_options(root_mount, root_device, filesystem, uuid, luks_uuid)
+     nested_esp = esp if esp.is_relative_to(root) else None
+     check_empty(root, nested_esp)
+     check_boot_directory(esp)
+@@ -158,10 +154,12 @@
+         staging = Path(path)
+         with tempfile.TemporaryDirectory(prefix=".xp.", dir=efi) as boot_path:
+             boot = Path(boot_path)
+-            initrd = crypt_image(source, staging) if luks_uuid or data else None
++            initrd = crypt_image(source, staging)
+             copy_payload(source, staging)
+-            write_tables(staging, filesystem, uuid, esp_uuid, luks_uuid, subvolume, data)
++            write_tables(staging, filesystem, root_spec, esp_spec, bool(luks_uuid), subvolume)
+             write_boot(staging, boot, cmdline, initrd)
++            # A host GRUB can source this snippet without sharing a config file.
++            (boot / "grub.cfg").write_text(grub_entry(esp_spec))
+             if initrd == staging / "crypt-initrd":
+                 initrd.unlink()
+             # Recheck mounts and collisions immediately before publishing.
+@@ -178,7 +176,7 @@
+                 for path in (staging / "boot").iterdir():
+                     move_new(path, root / "boot" / path.name)
+                 os.sync()
+-                for name in ("linux", "initrd", "limine.conf", "ix.efi"):
++                for name in ("linux", "initrd", "limine.conf", "grub.cfg", "ix.efi"):
+                     if (boot / name).exists():
+                         move_new(boot / name, target_boot / name)
+                 if empty_esp:
+--- a/libexec/xp_efi.py
++++ b/libexec/xp_efi.py
+@@ -256,11 +256,10 @@
+     # Serialize firmware updates even when two installs use different ESPs.
+     lock = os.open(EFIVARS, os.O_RDONLY)
+     fcntl.flock(lock, fcntl.LOCK_EX)
+-    order, current, entries = firmware()
+-    try:
+-        register(part, order, entries)
+-    finally:
+-        register_menu(esp, part, order, current, entries)
++    order, _, entries = firmware()
++    # The ix ISO publishes its own GRUB snippet alongside Limine. Keep other
++    # operating systems' configuration files byte-for-byte intact.
++    register(part, order, entries)
+ 
+ 
+ if __name__ == "__main__":
+--- a/bin/xp-tui
++++ b/bin/xp-tui
+@@ -12,6 +12,7 @@
+ PREFIX = Path(__file__).resolve().parents[1]
+ sys.path.insert(0, str(PREFIX / "libexec"))
+ sys.dont_write_bytecode = True
++from ix_labels import label_for
+ from xp_efi import default_esp  # noqa: E402
+ from xp_mounts import selected_mounts  # noqa: E402
+ from xp_storage import (  # noqa: E402
+@@ -238,6 +239,10 @@
+     require_unique_partuuid(esp)
+     if root.rdev == esp.rdev or root.gpt_type == ESP_TYPE or esp.gpt_type != ESP_TYPE:
+         raise InstallError("Choose separate Linux root and GPT EFI System partitions")
++    if args.format_esp or args.mount or mode not in {"keep", "luks-keep", "btrfs"}:
++        raise InstallError("Choose existing partitions in the ix wizard")
++    root_spec = label_for(root.path, blank=mode == "btrfs")
++    esp_spec = label_for(esp.path, esp=True)
+     root_kind = probe(root.path).get("TYPE")
+     if mode.startswith("luks-") and root_kind != "crypto_LUKS":
+         raise InstallError(f"{root.path} is not an existing LUKS container")
+@@ -263,9 +268,9 @@
+         if args.format_esp and esp_present:
+             raise InstallError(f"Unmount {esp.path} before choosing to format it")
+         print(f"Source: {source}")
+-        print(f"Root:   {root.path} ({root.partuuid})")
++        print(f"Root:   {root.path} ({root_spec})")
+         print(f"        {MODES[mode]}")
+-        print(f"ESP:    {esp.path} ({esp.partuuid})")
++        print(f"ESP:    {esp.path} ({esp_spec})")
+         print("        " + ("Erase the partition and format it as FAT32" if args.format_esp
+                             else "Keep the filesystem and add EFI/ix"))
+         for (device, _), volume in zip(args.mount, data):
+@@ -287,13 +292,12 @@
+         confirmation = f"ERASE {root.path}" if not mode.endswith("keep") else str(root.path)
+         if ask(f"Type {confirmation} to install, or press Enter to cancel: ") != confirmation:
+             print("Cancelled.")
+-            return
++            return 130
+         if args.format_esp and ask(f"Type ERASE {esp.path} to format the ESP: ") != f"ERASE {esp.path}":
+             print("Cancelled.")
+             return
+ 
+-        if "luks" in mode or data:
+-            os.environ["XP_CRYPT_INITRD"] = str(crypt_image(source, work))
++        os.environ["XP_CRYPT_INITRD"] = str(crypt_image(source, work))
+         root.confirm_identity()
+         esp.confirm_identity()
+         if data != selected_mounts(args.mount, root, esp):
+@@ -325,7 +329,13 @@
+             actual_esp = stack.enter_context(mounted(esp.path, esp_mount, "vfat", "rw,nosuid,nodev,noexec"))
+             check_boot_directory(actual_esp)
+         if not mode.endswith("keep"):
+-            format_root(device, mode.rsplit("-", 1)[-1])
++            if mode != "btrfs" or probe(device).get("TYPE") or run(
++                "wipefs", "--noheadings", "--output", "TYPE", str(device), capture=True
++            ).strip():
++                raise InstallError("The ix live installer only formats unsigned partitions")
++            if label_for(root.path, blank=True) != root_spec:
++                raise InstallError("Partition label changed")
++            format_root(device, "btrfs")
+         tags = probe(device)
+         filesystem = tags.get("TYPE")
+         if filesystem not in FILESYSTEMS:

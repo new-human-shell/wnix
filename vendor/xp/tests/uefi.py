@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boot the installer, select ix from an existing menu and read existing LUKS data.
+"""Boot the installer, select Wnix from an existing menu and read existing LUKS data.
 
 Run tests/uefi.py [--grub] [ISO] with QEMU, pexpect and OVMF.
 The VM gets a disposable disk and firmware variables, the ISO and a read-only EFI file.
@@ -26,7 +26,7 @@ def firmware(key, *candidates):
 
 def vm(work, code, *extra):
     guest = pexpect.spawn("qemu-system-x86_64", [
-        "-machine", "q35,accel=kvm:tcg", "-m", "2048", "-nic", "none",
+        "-machine", "q35,accel=kvm:tcg", "-cpu", "host" if os.access("/dev/kvm", os.W_OK) else "max", "-m", "4096", "-smp", "2", "-nic", "none",
         "-no-reboot", "-display", "none", "-monitor", "none",
         "-chardev", "stdio,id=console,signal=off", "-serial", "chardev:console",
         "-drive", f"if=pflash,unit=0,format=raw,readonly=on,file={code}",
@@ -47,7 +47,7 @@ def check(guest, command):
 
 def systemd_menu(guest):
     check(guest, "mkdir -p /mnt/EFI/systemd /mnt/loader/entries "
-                 "&& cp /dev/vdb /mnt/EFI/systemd/systemd-bootx64.efi")
+                 "&& dd if=/dev/vdb of=/mnt/EFI/systemd/systemd-bootx64.efi bs=512 skip=2048")
     check(guest, r"printf 'title Other OS\nefi /EFI/other.efi\n' > /mnt/loader/entries/other.conf")
     check(guest, "cp /opt/ix/lib/ix/BOOTX64.EFI /mnt/EFI/other.efi")
     check(guest, r"printf 'default other.conf\ntimeout 15\n' > /mnt/loader/loader.conf")
@@ -56,17 +56,17 @@ def systemd_menu(guest):
 
 
 def grub_menu(guest):
-    check(guest, "mkdir -p /mnt/EFI/test && cp /dev/vdb /mnt/EFI/test/grubx64.efi")
+    check(guest, "mkdir -p /mnt/EFI/test && dd if=/dev/vdb of=/mnt/EFI/test/grubx64.efi bs=512 skip=2048")
     check(guest, r"""printf 'serial --unit=0 --speed=115200\nterminal_input serial\n"""
                  r"""terminal_output serial\nset timeout=15\nmenuentry "Other OS" { reboot; }\n"""
-                 r"""source $prefix/custom.cfg\n' > /mnt/EFI/test/grub.cfg""")
+                 r"""if [ -f /EFI/WnixOS/grub.cfg ]; then\n    source /EFI/WnixOS/grub.cfg\nfi\n' > /mnt/EFI/test/grub.cfg""")
     check(guest, r"efibootmgr -c -d /dev/vda -p 1 -L GRUB -l '\EFI\test\grubx64.efi'")
 
 
 def prepare_disk(guest, grub):
-    check(guest, r"printf 'label: gpt\nsize=128M,type=U\nsize=1G,type=L\nsize=256M,type=L\n'"
+    check(guest, r"printf 'label: gpt\nsize=128M,type=U,name=EFI\nsize=3G,type=L,name=WnixOS\nsize=512M,type=L,name=Data\n'"
                  " | sfdisk --quiet /dev/vda")
-    check(guest, "udevadm settle && mkfs.fat -F 32 /dev/vda1 && mount /dev/vda1 /mnt")
+    check(guest, "udevadm settle && mkfs.fat -F 32 -n EFI /dev/vda1 && mount /dev/vda1 /mnt")
     if grub:
         grub_menu(guest)
     else:
@@ -89,17 +89,19 @@ def install(guest, grub):
         guest.expect_exact(prompt)
         guest.send(value + "\r")
 
-    guest.expect_exact("xp (serial text installer)")
+    guest.expect_exact("Serial installer")
     # GRUB can drop input while it is drawing the rest of the menu.
-    answer("automatically in", "\x1b[B\x1b[B")
-    answer("Root partition device", "")
-    answer("or type shell: ", "shell")
+    answer("automatically in", "\x1b[B")
+    answer("Desktop [1]", "")
+    answer("Package manager [1]", "")
+    answer("Storage [1]", "shell")
     guest.expect_exact("# ")
     print("Preparing a GPT disk with existing LUKS data", flush=True)
     prepare_disk(guest, grub)
     guest.send("exit\r")
 
-    print("Installing ix from the live TUI", flush=True)
+    print("Installing Wnix from the live TUI", flush=True)
+    answer("Storage [1]", "4")
     answer("Root partition device", "/dev/vda2")
     answer("EFI System Partition device: ", "/dev/vda1")
     guest.expect(r"(\d+)\. Erase the partition and format it as ext4")
@@ -109,16 +111,16 @@ def install(guest, grub):
     answer("Mount at ", "/home/jason/Desktop")
     answer("Existing LUKS data partition", "")
     answer("Type ERASE /dev/vda2 to install", "ERASE /dev/vda2")
-    guest.expect_exact("ix installed.")
+    guest.expect_exact("Wnix installed.")
     answer("or type shell: ", "shell")
     guest.expect_exact("# ")
 
     print("Checking data, existing EFI files, menu entries and BootOrder", flush=True)
     check(guest, "sha256sum -c /tmp/data && mount /dev/vda1 /mnt "
                  "&& cd /mnt && sha256sum -c /tmp/original")
-    check(guest, "test -s EFI/ix/ix.efi && test ! -e EFI/BOOT "
-                 "&& grep -Fxq 'efi /EFI/ix/ix.efi' loader/entries/ix.conf")
-    check(guest, r"""ix=$(efibootmgr | sed -n 's/^Boot\([[:xdigit:]]\{4\}\)\* ix[[:space:]].*/\1/p') """
+    check(guest, "test -s EFI/WnixOS/wnix.efi && test ! -e EFI/BOOT "
+                 "&& grep -Fxq 'efi /EFI/WnixOS/wnix.efi' loader/entries/wnix-os.conf")
+    check(guest, r"""ix=$(efibootmgr | sed -n 's/^Boot\([[:xdigit:]]\{4\}\)\* Wnix[[:space:]].*/\1/p') """
                  '&& test -n "$ix" && efibootmgr | grep -Fx "BootOrder: $(cat /tmp/order),$ix"')
     check(guest, "cd / && umount /mnt && sync")
     guest.send("reboot -f\r")
@@ -127,31 +129,30 @@ def install(guest, grub):
 
 def boot(guest, grub):
     manager = "GRUB" if grub else "systemd-boot"
-    print(f"Selecting ix in {manager} without the ISO", flush=True)
-    guest.expect_exact("Other OS")
-    guest.expect_exact(" ix ")
+    print(f"Selecting Wnix in {manager} without the ISO", flush=True)
     if grub:
+        guest.expect_exact("Other OS")
+        guest.expect_exact(" Wnix ")
         guest.expect_exact("automatically in")
         # A first key can dismiss the countdown without moving the selection.
         for _ in range(3):
             guest.send("\x1b[B")
-            if guest.expect_exact(["*ix", pexpect.TIMEOUT], timeout=3) == 0:
+            if guest.expect_exact(["*Wnix", pexpect.TIMEOUT], timeout=3) == 0:
                 break
         else:
-            raise RuntimeError("GRUB did not highlight ix")
+            raise RuntimeError("GRUB did not highlight Wnix")
     else:
-        guest.send("\x1b[B")
+        # systemd-boot sorts entries before showing the selected default.
+        first = guest.expect_exact(["Other OS", " Wnix "])
+        guest.expect_exact("Boot in ")
+        guest.send("\x1b[B" if first == 0 else "\x1b[A")
     guest.send("\r")
     # Limine positions each character with its own ANSI cursor command.
-    guest.expect(r"(?:\x1b\[[0-9;]*[Hm])*".join(map(re.escape, "ix (serial)")))
+    guest.expect(r"(?:\x1b\[[0-9;]*[Hm])*".join(map(re.escape, "Wnix (serial)")))
     guest.send("\x1b[B\r")
     guest.expect_exact("Enter passphrase for ")
     guest.send("secret\r")
-    if guest.expect_exact(["ix # ", "Ctrl-C returns to the ix shell"]):
-        # Some ix builds start an interactive client before the login shell.
-        if guest.expect_exact(["ix # ", pexpect.TIMEOUT], timeout=4):
-            guest.sendcontrol("c")
-            guest.expect_exact("ix # ")
+    guest.expect_exact("wnix # ")
     check(guest, "grep -q ' / ext4 ' /proc/mounts && grep -q ' /home/jason/Desktop btrfs ' "
                  "/proc/mounts && grep -qx retained /home/jason/Desktop/sentinel")
     guest.send("reboot -f\r")
@@ -160,32 +161,33 @@ def boot(guest, grub):
 
 def grub_image(work):
     path = work / "grubx64.efi"
-    with path.open("wb") as output:
-        subprocess.run([
-            os.environ.get("DOCKER", "docker"), "run", "--rm", "--network", "none",
-            "--entrypoint", "/bin/sh", os.environ.get("IMAGE", "xp-media-builder"), "-c",
-            "grub-mkimage -o /tmp/grub.efi -O x86_64-efi -p /EFI/test part_gpt fat normal "
-            "linux chain echo test configfile search search_fs_uuid serial terminal reboot halt "
-            "&& cat /tmp/grub.efi",
-        ], stdout=output, check=True)
+    subprocess.run(["grub-mkimage", "-o", str(path), "-O", "x86_64-efi", "-p", "/EFI/test",
+                    "part_gpt", "fat", "normal", "linux", "chain", "echo", "test", "configfile",
+                    "search", "search_label", "serial", "terminal", "reboot", "halt"], check=True)
     return path
 
 
 def main(iso, grub):
     qemu = shutil.which("qemu-system-x86_64") or sys.exit("Install qemu-system-x86_64")
     share = Path(qemu).resolve().parents[1] / "share/qemu"
-    code = firmware("OVMF_CODE", share / "edk2-x86_64-code.fd", "/usr/share/OVMF/OVMF_CODE_4M.fd")
-    variables = firmware("OVMF_VARS", share / "edk2-i386-vars.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd")
+    code = firmware("OVMF_CODE", share / "edk2-x86_64-code.fd", "/usr/share/edk2/x64/OVMF_CODE.4m.fd", "/usr/share/OVMF/OVMF_CODE_4M.fd")
+    variables = firmware("OVMF_VARS", share / "edk2-i386-vars.fd", "/usr/share/edk2/x64/OVMF_VARS.4m.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd")
     with tempfile.TemporaryDirectory(prefix="xp-uefi.") as directory:
         work = Path(directory)
         manager = grub_image(work) if grub else firmware(
             "SYSTEMD_BOOT", "/usr/lib/systemd/boot/efi/systemd-bootx64.efi",
             "/run/current-system/systemd/lib/systemd/boot/efi/systemd-bootx64.efi")
+        # Hide the executable header from OVMF's disk partition probe.
+        with (work / "manager.raw").open("wb") as disk:
+            disk.seek(1 << 20)
+            disk.write(manager.read_bytes())
+            disk.truncate((disk.tell() + 511) // 512 * 512)
         shutil.copyfile(variables, work / "vars.fd")
         with (work / "disk.raw").open("wb") as disk:
-            disk.truncate(2 << 30)
-        with vm(work, code, "-cdrom", str(iso), "-boot", "order=d",
-                "-drive", f"if=virtio,format=raw,readonly=on,file={manager}") as guest:
+            disk.truncate(5 << 30)
+        with vm(work, code, "-drive", f"if=none,id=optical,media=cdrom,readonly=on,format=raw,file={iso}",
+                "-device", "ide-cd,drive=optical,bootindex=1",
+                "-drive", "if=virtio,format=raw,readonly=on,file=manager.raw") as guest:
             install(guest, grub)
         with vm(work, code) as guest:
             boot(guest, grub)
@@ -194,8 +196,8 @@ def main(iso, grub):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("iso", nargs="?", type=Path, default=Path("build/ix.iso"))
+    parser.add_argument("iso", nargs="?", type=Path, default=Path("wnix.iso"))
     parser.add_argument("--grub", action="store_true",
-                        help="use GRUB from the media builder in place of systemd-boot")
+                        help="use GRUB from this host in place of systemd-boot")
     args = parser.parse_args()
     main(args.iso.resolve(strict=True), args.grub)

@@ -8,6 +8,7 @@ scratch=$top/build
 profile=$scratch/profile
 export LC_ALL=C
 export PYTHONDONTWRITEBYTECODE=1
+unset FONTCONFIG_FILE FONTCONFIG_PATH XDG_CONFIG_HOME XDG_DATA_HOME
 [[ $(uname -m) == x86_64 && $EUID != 0 ]] || {
     echo 'Build as an ordinary user on x86-64 Arch Linux or Omarchy.' >&2
     exit 1
@@ -22,6 +23,12 @@ clean_work() {
 if [[ $1 == clean ]]; then
     clean_work
     rm -rf -- "$profile" "$scratch/out" wnix.iso wnix.iso.sha256
+    if [[ -d $scratch/cinnamon-root ]]; then
+        unshare --map-auto --map-root-user -- find "$scratch/cinnamon-root" -xdev -depth -delete
+    fi
+    for artifact in "$scratch"/wnix-cinnamon.{json,tar.zst,tar.zst.new}; do
+        [[ ! -f $artifact ]] || unlink "$artifact"
+    done
     make -C "$ix" clean conveniences
     exit
 fi
@@ -50,6 +57,14 @@ live=$profile/airootfs
 # mkarchiso drops executable bits on loose airootfs files. Unpack inside
 # the image via a pacman hook so the ix tree keeps permissions and hardlinks.
 mkdir -p "$live/opt"
+case ${CINNAMON:-1} in
+    1)
+        tools/build-cinnamon
+        cp --reflink=auto "$scratch"/wnix-cinnamon.{tar.zst,json} "$live/opt/"
+        ;;
+    0) ;;
+    *) echo 'CINNAMON must be 0 or 1' >&2; exit 2 ;;
+esac
 payload=$scratch/payload
 rm -rf -- "$payload"
 mkdir -p "$payload/opt/xp"
@@ -57,14 +72,26 @@ cp -a --reflink=auto "$root" "$payload/opt/ix"
 cp -a "$xp"/{bin,libexec,gui} "$payload/opt/xp/"
 find "$payload/opt" -name __pycache__ -type d -prune -exec rm -rf {} +
 install -Dm755 live/wnix-install "$payload/usr/local/bin/wnix-install"
+if [[ ${CINNAMON:-1} == 1 ]]; then
+    for tool in cinnamon-user wnix-cinnamon-boot; do
+        install -Dm755 "live/$tool" "$payload/usr/local/bin/$tool"
+    done
+fi
+tools/ix-base "$payload"
 ln -s /opt/xp/bin/xp "$payload/usr/local/bin/xp"
 tar --owner=0 --group=0 -C "$payload" -cf "$live/opt/wnix.tar" opt usr
 rm -rf -- "$payload"
-mkarchiso -w "$scratch/work" -o "$scratch/out" "$profile"
+tools/label-archiso "$scratch/mkarchiso"
+bash "$scratch/mkarchiso" -w "$scratch/work" -o "$scratch/out" "$profile"
 # PostTransaction hook failures can be nonfatal to pacman.
 sfs=$scratch/work/iso/arch/x86_64/airootfs.sfs
-unsquashfs -ll "$sfs" opt/ix/init opt/ix/bin/lord usr/local/bin/wnix-install > "$scratch/modes"
-for path in opt/ix/init opt/ix/bin/lord usr/local/bin/wnix-install; do
+executables=(opt/ix/init opt/ix/bin/lord usr/local/bin/wnix-install opt/ix-base/init usr/local/bin/ix-install)
+if [[ ${CINNAMON:-1} == 1 ]]; then
+    executables+=(usr/local/bin/cinnamon-user usr/local/bin/wnix-cinnamon-boot)
+    unsquashfs -cat "$sfs" opt/wnix-cinnamon.tar.zst | zstd -qt
+fi
+unsquashfs -ll "$sfs" "${executables[@]}" > "$scratch/modes"
+for path in "${executables[@]}"; do
     grep -Eq "^-rwx.*squashfs-root/$path$" "$scratch/modes" || {
         echo "Missing executable on live image: $path" >&2
         exit 1

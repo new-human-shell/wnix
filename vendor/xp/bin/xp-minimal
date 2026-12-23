@@ -167,7 +167,7 @@ empty_boot_path() {
     if [ -e "$esp_path/EFI" ] || [ -L "$esp_path/EFI" ]; then
         [ -d "$esp_path/EFI" ] && [ ! -L "$esp_path/EFI" ] || die 'unexpected EFI directory entry'
     fi
-    [ ! -e "$esp_path/EFI/ix" ] && [ ! -L "$esp_path/EFI/ix" ] || die 'EFI/ix already exists on the ESP'
+    [ ! -e "$esp_path/EFI/WnixOS" ] && [ ! -L "$esp_path/EFI/WnixOS" ] || die 'EFI/WnixOS already exists on the ESP'
 }
 
 assert_devices() {
@@ -189,7 +189,7 @@ source_files() {
     for name in bin etc include lib nix src usr boot; do
         [ -d "$base/$name" ] && [ ! -L "$base/$name" ] || die "missing ix source directory $name"
     done
-    for name in init boot/linux boot/cmdline lib/ix/BOOTX64.EFI bin/xp; do
+    for name in init boot/linux boot/cmdline lib/ix/BOOTX64.EFI lib/ix/crypt-initrd bin/xp; do
         [ -s "$base/$name" ] && [ ! -L "$base/$name" ] || die "missing ix source file $name"
     done
     if [ "$source" = / ]; then
@@ -255,15 +255,17 @@ write_boot() {
     mkdir -p "$esp_path/EFI"
     empty_boot_path
     esp_stage=$(mktemp -d "$esp_path/EFI/.xp.XXXXXX")
-    cp "$payload_root/lib/ix/BOOTX64.EFI" "$esp_stage/ix.efi"
+    cp "$payload_root/lib/ix/BOOTX64.EFI" "$esp_stage/wnix.efi"
     cp "$payload_root/boot/linux" "$esp_stage/linux"
-    options="root=PARTUUID=$root_partuuid rootfstype=$root_type rootwait rw init=/init"
+    cp "$payload_root/lib/ix/crypt-initrd" "$esp_stage/initrd"
+    printf "menuentry 'Wnix' --id xp-wnix {\n    search --no-floppy --label --set=root %s\n    chainloader /EFI/WnixOS/wnix.efi\n}\n" "$esp_label" > "$esp_stage/grub.cfg"
+    options="root=LABEL=$root_label rootfstype=$root_type rootwait rw init=/init"
     if [ "$root_type" = btrfs ]; then options="$options rootflags=subvol=ix"; fi
     {
         printf 'serial: yes\ntimeout: 5\n'
         for console in tty0 ttyS0; do
-            if [ "$console" = tty0 ]; then printf '/ix\n'; else printf '/ix (serial)\n'; fi
-            printf '  protocol: linux\n  path: boot():/EFI/ix/linux\n  textmode: yes\n'
+            if [ "$console" = tty0 ]; then printf '/Wnix\n'; else printf '/Wnix (serial)\n'; fi
+            printf '  protocol: linux\n  path: boot():/EFI/WnixOS/linux\n  module_path: boot():/EFI/WnixOS/initrd\n  textmode: yes\n'
             printf '  cmdline: %s console=%s quiet mac80211_hwsim.radios=0\n' "$options" "$console"
         done
     } > "$esp_stage/limine.conf"
@@ -314,7 +316,7 @@ root_partuuid=$(uevent "$root_number" PARTUUID)
 esp_partuuid=$(uevent "$esp_number" PARTUUID)
 guid "$root_partuuid" && guid "$esp_partuuid" || die 'root and ESP must have GPT partition UUIDs'
 [ "$root_partuuid" != "$esp_partuuid" ] || die 'root and ESP share a GPT partition UUID'
-# Linux locates root by PARTUUID at boot. It must name exactly one visible partition.
+# Guard against duplicate partition identities before staging.
 for entry in /sys/class/block/*/uevent; do
     [ "$entry" -ef "/sys/dev/block/$root_number/uevent" ] && continue
     if grep -qFx "PARTUUID=$root_partuuid" "$entry"; then die 'duplicate root PARTUUID'; fi
@@ -366,10 +368,23 @@ fi
 check_esp_mount 0
 empty_boot_path
 
-root_label=$(fs_value "$target" LABEL 2>/dev/null | tr -cd ' -~')
-printf 'Install ix from %s\nRoot: %s (%s, label %s, PARTUUID %s)\n' "$source" "$target" "$root_type" "${root_label:--}" "$root_partuuid"
+unique_label() (
+    label=$(fs_value "$1" LABEL) || die "Give $1 a unique filesystem label first"
+    case "$label" in ''|[!A-Za-z0-9]*|*[!A-Za-z0-9_.+-]*) die "Unsupported label on $1" ;; esac
+    for node in /sys/class/block/*; do
+        [ -e "$node/partition" ] || continue
+        part=/dev/${node##*/}
+        [ "$part" = "$1" ] && continue
+        other=$(fs_value "$part" LABEL 2>/dev/null) || continue
+        [ "$other" != "$label" ] || die "Duplicate filesystem label $label"
+    done
+    printf '%s' "$label"
+)
+root_label=$(unique_label "$target") || exit 1
+esp_label=$(unique_label "$esp") || exit 1
+printf 'Install Wnix from %s\nRoot: %s (%s, label %s)\n' "$source" "$target" "$root_type" "$root_label"
 if [ "$root_type" = btrfs ]; then printf 'Btrfs: create a new top-level subvolume named ix\n'; fi
-printf 'EFI:  %s (PARTUUID %s), directory /EFI/ix\n' "$esp" "$esp_partuuid"
+printf 'EFI:  %s (label %s), directory /EFI/WnixOS\n' "$esp" "$esp_label"
 [ "$action" = install ] || exit 0
 printf 'Type %s to install, or press Enter to cancel: ' "$target"
 IFS= read -r answer || exit 1
@@ -418,9 +433,9 @@ sync
 
 # Reserve the final ESP directory without replacing an existing entry. Publish
 # the loader as the last rename, after its configuration and kernel are present.
-boot_path=$esp_path/EFI/ix
-mkdir "$boot_path" || die 'cannot reserve EFI/ix'
-for file in linux limine.conf ix.efi; do
+boot_path=$esp_path/EFI/WnixOS
+mkdir "$boot_path" || die 'cannot reserve EFI/WnixOS'
+for file in linux initrd limine.conf wnix.efi grub.cfg; do
     mv -nT "$esp_stage/$file" "$boot_path/$file" || die 'cannot publish EFI files'
     [ ! -e "$esp_stage/$file" ] || die 'an EFI destination appeared during installation'
 done
@@ -428,7 +443,7 @@ rmdir "$esp_stage"
 esp_stage=
 if [ -z "$esp_contents" ]; then
     esp_stage=$(mktemp -d "$esp_path/EFI/.xp-fallback.XXXXXX")
-    cp "$boot_path/ix.efi" "$esp_stage/BOOTX64.EFI"
+    cp "$boot_path/wnix.efi" "$esp_stage/BOOTX64.EFI"
     cp "$boot_path/limine.conf" "$esp_stage/limine.conf"
     mv -nT "$esp_stage" "$esp_path/EFI/BOOT" || die 'cannot publish the fallback loader'
     [ ! -e "$esp_stage" ] || die 'a fallback boot destination appeared during installation'
@@ -441,7 +456,7 @@ if [ "$esp_mounted" = 1 ]; then umount "$esp_path"; esp_mounted=0; fi
 umount "$root_path"
 root_mounted=0
 root_started=0
-printf '%s\n' 'ix installed.'
+printf '%s\n' 'Wnix installed.'
 if [ "$boot_ready" = 0 ]; then
     printf 'xp: Boot registration needs attention. Run xp boot with the mounted path of %s.\n' "$esp" >&2
     exit 1

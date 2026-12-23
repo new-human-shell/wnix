@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+if [ ! -x /pkg/gentoo/usr/bin/emerge ]; then /bin/wnix-stage3; fi
+exec /bin/wnix-enter emerge /usr/bin/emerge "$@"

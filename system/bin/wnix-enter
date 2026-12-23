@@ -1,0 +1,35 @@
+#!/bin/sh
+# Run a trusted distro command in its own filesystem, with no host home mounts.
+# The chroot isolates package paths. It is not a security boundary for root.
+set -eu
+case "$1" in
+    pacman) root=/pkg/arch ;;
+    emerge) root=/pkg/gentoo ;;
+    *) exit 2 ;;
+esac
+shift
+[ -x "$root/usr/bin/bash" ] || {
+    echo "Missing $root. Run lord pkg setup for the manager you selected." >&2
+    exit 1
+}
+# Enter a fresh PID/mount namespace so background daemons and bind mounts
+# disappear after the command, even on interruption. Avoid passing credentials.
+# shellcheck disable=SC2016 # The child shell expands these variables.
+exec unshare -f -m -p /bin/sh -ec '
+    root=$1
+    shift
+    mount -t propagation -o rslave none /
+    mount -o bind "$root" "$root"
+    mount -t proc proc "$root/proc"
+    mount -o rbind /dev "$root/dev"
+    mount -o rbind /sys "$root/sys"
+    mount -t tmpfs -o mode=755,nosuid,nodev tmpfs "$root/run"
+    mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "$root/tmp"
+    if [ -L "$root/etc/resolv.conf" ]; then rm "$root/etc/resolv.conf"; fi
+    touch "$root/etc/resolv.conf"
+    mount -o bind /etc/resolv.conf "$root/etc/resolv.conf"
+    exec env -i HOME=/root USER=root LOGNAME=root SHELL=/bin/bash \
+        TERM="${TERM:-linux}" LANG=C.UTF-8 \
+        PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+        /bin/chroot "$root" /usr/bin/env -- "$@"
+' wnix-enter "$root" "$@"

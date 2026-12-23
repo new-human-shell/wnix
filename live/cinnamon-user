@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Called in the live installer's private mount namespace. The password hash
+# travels only over stdin and is never passed to a program as an argument.
+set -euo pipefail
+set +x
+umask 077
+[[ $# == 2 && $EUID == 0 ]] || exit 2
+root=$(realpath -e -- "$1")
+user=$2
+[[ $root != / && -f $root/etc/wnix-cinnamon && -x $root/usr/bin/cinnamon ]] || exit 2
+[[ $user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $user != root ]] || exit 2
+hash=
+IFS= read -r hash || [[ -n $hash ]]
+[[ $hash =~ ^\$6\$(rounds=[0-9]+\$)?[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{86}$ ]] || exit 2
+if grep -q "^$user:" "$root/etc/passwd" "$root/etc/group"; then
+    echo "That account name is already in use. Choose a different name." >&2
+    exit 2
+fi
+chroot "$root" /usr/bin/useradd -l -m -U -G wheel -s /bin/bash -- "$user"
+printf '%s:%s\n' "$user" "$hash" | chroot "$root" /usr/bin/chpasswd -e
+unset hash
+install -dm755 "$root/var/lib/AccountsService/users"
+printf '[User]\nSession=cinnamon\nXSession=cinnamon\nSystemAccount=false\n' \
+    > "$root/var/lib/AccountsService/users/$user"
+chroot "$root" /usr/bin/id "$user"

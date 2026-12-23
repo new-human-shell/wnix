@@ -7,11 +7,11 @@ die() { warn "$*"; exit 1; }
 
 write_entry() (
     entries=$esp/loader/entries
-    entry=$entries/ix.conf
+    entry=$entries/wnix-os.conf
     mkdir -p "$entries" || exit 1
-    draft=$(mktemp "$entries/.ix.XXXXXX") || exit 1
+    draft=$(mktemp "$entries/.wnix-os.XXXXXX") || exit 1
     trap 'rm -f "$draft"' EXIT
-    printf 'title ix\nefi %s\n' "$loader" > "$draft" || exit 1
+    printf 'title Wnix\nefi %s\n' "$loader" > "$draft" || exit 1
     mv -nT "$draft" "$entry" || exit 1
     if [ -e "$draft" ] && ! cmp -s "$draft" "$entry"; then
         die "$entry already contains a different entry"
@@ -22,7 +22,7 @@ write_entry() (
 [ "$#" -eq 1 ] || die 'usage: xp boot ESP_MOUNT'
 [ "$(id -u)" -eq 0 ] || die 'Run xp boot as root'
 esp=$(realpath -e -- "$1") || exit 1
-loader=/EFI/ix/ix.efi
+loader=/EFI/WnixOS/wnix.efi
 device=$(XP_ESP_MOUNT="$esp" awk '
     {
         path = $5
@@ -40,8 +40,8 @@ device=$(XP_ESP_MOUNT="$esp" awk '
 ' /proc/self/mountinfo) || die "Expected a mounted, writable EFI partition at $esp"
 partition=$(readlink -f "/sys/dev/block/$device") || exit 1
 [ -f "$partition/partition" ] || die "Expected a block partition at $esp"
-[ -s "$esp$loader" ] && [ -s "$esp/EFI/ix/limine.conf" ] && [ -s "$esp/EFI/ix/linux" ] ||
-    die "Missing ix boot files in $esp/EFI/ix"
+[ -s "$esp$loader" ] && [ -s "$esp/EFI/WnixOS/limine.conf" ] && [ -s "$esp/EFI/WnixOS/linux" ] ||
+    die "Missing Wnix boot files in $esp/EFI/WnixOS"
 
 result=0
 write_entry || result=1

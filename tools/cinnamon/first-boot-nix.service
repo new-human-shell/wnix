@@ -1,0 +1,12 @@
+[Unit]
+Description=Register the bundled Nix store before desktop login
+RequiresMountsFor=/nix
+Before=display-manager.service
+ConditionPathExists=!/nix/var/nix/db/ix-ready
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nix --version
+
+[Install]
+WantedBy=multi-user.target

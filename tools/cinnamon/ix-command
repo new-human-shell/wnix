@@ -1,0 +1,15 @@
+#!/usr/bin/bash
+# A short-lived namespace supplies the original ix tree with runtime mounts.
+# Never recursively bind / or /ix. The desktop is already under /ix/pkg/arch.
+set -euo pipefail
+[[ $EUID == 0 && -x /ix/bin/wnix-pkg ]] || exit 1
+# shellcheck disable=SC2016
+exec unshare --mount --propagation private --pid --fork /bin/bash -ec '
+    mount -t proc proc /ix/proc
+    mount --rbind /dev /ix/dev
+    mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /ix/sys
+    mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /ix/tmp
+    mount --bind /etc/resolv.conf /ix/etc/resolv.conf
+    exec env -i TERM="${TERM:-linux}" PATH=/bin HOME=/root SHELL=/bin/sh USER=root \
+        SSL_CERT_FILE=/etc/cert.pem /usr/bin/chroot /ix "$@"
+' ix-command "$@"

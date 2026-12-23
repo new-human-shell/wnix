@@ -1,0 +1,39 @@
+#!/usr/bin/bash
+# Desktop agents and ordinary tools always run under the logged-in user.
+# Escalate only for the selected package manager's system operations.
+set -eu
+manager=$(sed -n 's/^manager=//p' /etc/wnix/preferences)
+case $manager in nix|pacman|emerge) ;; *) echo 'Invalid package manager selection.' >&2; exit 2 ;; esac
+case ${1:-help} in
+    help|--help|-h|manager|pin) exec /ix/bin/wnix-pkg "$@" ;;
+    nix) manager=nix; shift ;;
+    history|rollback|latest) manager=nix ;;
+    install) [[ ${2:-} != 'nixpkgs#'* ]] || manager=nix ;;
+esac
+if [[ $manager == emerge ]]; then
+    exec sudo /usr/local/lib/wnix/ix-command /bin/wnix-pkg "$@"
+fi
+case ${1:-help} in
+    run)
+        shift
+        [[ $# -gt 0 ]] || { echo 'Usage: lord pkg run COMMAND [ARGS]' >&2; exit 2; }
+        [[ $manager != nix ]] || export PATH="/pkg/nix/default/bin:$PATH"
+        exec "$@" ;;
+    shell) exec /usr/bin/bash -i ;;
+esac
+if [[ $manager == nix ]]; then
+    exec sudo /ix/bin/wnix-pkg nix "$@"
+fi
+case "$1" in
+    setup) exec /usr/bin/pacman -Q pacman archlinux-keyring ;;
+    sync) exec sudo /usr/bin/pacman -Syu ;;
+    list) exec /usr/bin/pacman -Q ;;
+    install|remove)
+        [[ $# == 2 && $2 =~ ^[a-zA-Z0-9_+][a-zA-Z0-9_+.-]*$ ]] || {
+            echo "Usage: lord pkg $1 NAME" >&2
+            exit 2
+        }
+        if [[ $1 == install ]]; then exec sudo /usr/bin/pacman -Syu --needed -- "$2"; fi
+        exec sudo /usr/bin/pacman -R -- "$2" ;;
+    *) echo 'Try lord pkg help.' >&2; exit 2 ;;
+esac

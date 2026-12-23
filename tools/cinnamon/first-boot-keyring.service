@@ -1,0 +1,19 @@
+[Unit]
+Description=Prepare this machine's Arch package signing keys
+ConditionPathExists=!/etc/pacman.d/gnupg/.wnix-ready
+After=local-fs.target systemd-random-seed.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+# Power loss while initializing a new keyring can leave an empty, hard-linked
+# GnuPG lock. GnuPG cannot read its owner to recover. Only discard that exact
+# lock if it predates this boot. Never touch a populated or current lock.
+ExecStartPre=/usr/bin/find /etc/pacman.d -maxdepth 2 -path /etc/pacman.d/gnupg/pubring.gpg.lock -type f -empty -links 2 ! -newer /proc/1 -delete
+ExecStart=/usr/bin/pacman-key --init
+ExecStart=/usr/bin/pacman-key --populate archlinux
+ExecStart=/usr/bin/touch /etc/pacman.d/gnupg/.wnix-ready
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# bin/mk holds a shared lock on the staged ix tree for the duration of this build.
+set -euo pipefail
+export LC_ALL=C
+xp=${1:?xp checkout}
+image=${2:?ISO output}
+port=$IX/src/sys/xp
+scratch=$IX/build/archiso
+[[ $EUID != 0 && $(uname -m) == x86_64 ]] || {
+    echo 'Build the x86-64 ix USB image as an ordinary user.' >&2; exit 1;
+}
+[[ $IX != *[[:space:]]* ]] || { echo 'Use a checkout without spaces for archiso.' >&2; exit 1; }
+for cmd in mkarchiso grub-mkstandalone unsquashfs xorriso newuidmap cryptsetup readelf cpio patch; do
+    command -v "$cmd" >/dev/null || { echo "Missing $cmd. See src/sys/xp/README." >&2; exit 1; }
+done
+unshare --map-auto --map-root-user -- true
+mkdir -p "$scratch" "$IX/build/cache" "$(dirname -- "$image")"
+exec 9<"$scratch"
+flock -x 9
+work=$scratch/work
+payload=$scratch/payload
+profile=$scratch/profile
+clean_work() {
+    if [[ -d $work ]]; then
+        unshare --map-auto --map-root-user -- rm -rf -- "$work"
+    fi
+}
+clean_work
+rm -rf -- "$profile" "$payload" "$scratch/out"
+mkdir -p "$scratch/out" "$payload/opt/xp"
+trap 'rm -rf -- "$payload"; clean_work' EXIT
+cp -a "$port/media" "$profile"
+sed -i "/^Architecture/a CacheDir = $IX/build/cache" "$profile/pacman.conf"
+cp -a --reflink=auto "$XP_SOURCE" "$payload/opt/ix"
+cp -a "$xp"/{bin,libexec,gui} "$payload/opt/xp/"
+# Limit the changes to the ISO's copy of xp. Fail if xp becomes incompatible.
+patch --batch --fuzz=0 -d "$payload/opt/xp" -p1 < "$port/live.patch"
+patch --batch --fuzz=0 -d "$payload/opt/xp" -p1 < "$port/initrd.patch"
+install -m755 "$port/label-init" "$payload/opt/xp/libexec/xp-crypt-init"
+install -m644 "$port/ix_labels.py" "$payload/opt/xp/libexec/"
+find "$payload/opt" -name __pycache__ -type d -prune -exec rm -rf {} +
+"$payload/opt/xp/libexec/xp-mkcrypt-initrd" "$payload/opt/ix" "$payload/opt/ix/lib/ix/crypt-initrd"
+"$payload/opt/xp/libexec/xp-deploy" --check-source "$payload/opt/ix" --encrypted
+install -Dm755 "$port/ix-install" "$payload/usr/local/bin/ix-install"
+ln -s /opt/xp/bin/xp "$payload/usr/local/bin/xp"
+# Preserve hardlinks and executable bits through mkarchiso's overlay import.
+mkdir -p "$profile/airootfs/opt"
+tar --owner=0 --group=0 -C "$payload" -cf "$profile/airootfs/opt/ix.tar" opt usr
+rm -rf -- "$payload"
+"$port/label-archiso" "$scratch/mkarchiso"
+bash "$scratch/mkarchiso" -w "$work" -o "$scratch/out" "$profile"
+sfs=$work/iso/arch/x86_64/airootfs.sfs
+# A post-transaction hook can fail without failing the package transaction.
+for path in opt/ix/init opt/ix/bin/wifi opt/xp/bin/xp-tui usr/local/bin/ix-install; do
+    unsquashfs -ll "$sfs" "$path" | grep -E "^-rwx.*squashfs-root/$path$"
+done
+images=("$scratch"/out/ix-*.iso)
+[[ ${#images[@]} == 1 && -s ${images[0]} ]]
+xorriso -indev "${images[0]}" -report_el_torito plain 2>&1 | grep -F UEFI
+mv -fT -- "${images[0]}" "$image"
+(cd "$(dirname -- "$image")" && sha256sum -- "$(basename -- "$image")") > "$image.sha256"
+if [[ $image == "$IX/build/ix.iso" ]]; then
+    for file in ix.iso ix.iso.sha256; do
+        if [[ ! -e $IX/$file && ! -L $IX/$file ]]; then
+            ln -s "build/$file" "$IX/$file"
+        elif [[ $(readlink "$IX/$file" || :) != "build/$file" ]]; then
+            printf 'Kept existing %s. Use build/%s for this build.\n' "$file" "$file" >&2
+        fi
+    done
+fi
+printf 'Built %s\n' "$image"

@@ -1,0 +1,150 @@
+#!/usr/bin/python3 -I
+"""A small front end for xp. The live system never partitions a disk."""
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+XP = Path("/opt/xp")
+SOURCE = Path("/opt/ix")
+sys.path.insert(0, str(XP / "libexec"))
+sys.dont_write_bytecode = True
+from xp_storage import (  # noqa: E402
+    ESP_TYPE, InstallError, Partition, check_source, printable, probe, require_inactive, run,
+)
+
+LINUX_FS = "0fc63daf-8483-4772-8e79-3d69d8477de4"
+GIB = 1024**3
+
+
+def heading(title):
+    print(f"\n  \033[1;36m{title}\033[0m" if sys.stdout.isatty() else f"\n  {title}")
+
+
+def choose(label, options):
+    for number, (_, text) in enumerate(options, 1):
+        print(f"  {number:>2}    {text}")
+    while True:
+        answer = input(f"\n  {label} (Enter cancels): ").strip()
+        if not answer or answer == "q":
+            return None
+        for number, (value, _) in enumerate(options, 1):
+            if answer in {str(number), str(value.path)}:
+                return value
+        print("  Choose a listed number or press Enter to cancel.")
+
+
+def root_mode(part, kind):
+    if kind in {"ext4", "btrfs"}:
+        return "keep"
+    if kind == "crypto_LUKS":
+        return "luks-keep"
+    if not kind and part.gpt_type == LINUX_FS:
+        # An unrecognised signature is not evidence that the disk is empty.
+        if run("wipefs", "--noheadings", "--output", "TYPE", str(part.path), capture=True).strip():
+            return None
+        with part.path.open("rb") as disk:
+            for offset in (0, int(part.size) * 512 - 1024**2):
+                disk.seek(offset)
+                if disk.read(1024**2) != bytes(1024**2):
+                    return None
+        return "btrfs"
+    return None
+
+
+def partitions():
+    roots, esps = [], []
+    for node in sorted(Path("/sys/class/block").glob("*/partition")):
+        try:
+            part = Partition.read(Path("/dev") / node.parent.name)
+            part.require_writable()
+            require_inactive(part.path, part.sys, part.rdev)
+            tags = probe(part.path)
+            kind = tags.get("TYPE", "")
+            label = printable(tags.get("LABEL") or tags.get("PART_ENTRY_NAME", ""))
+            size = int(part.size) * 512 / GIB
+            model = part.sys.parent / "device/model"
+            disk = printable(model.read_text().strip()) if model.exists() else ""
+            detail = f"{part.path!s:<18} {size:8.2f} GiB   {kind or 'unformatted':<12} {label}  {disk}"
+            if part.gpt_type == ESP_TYPE:
+                if kind == "vfat":
+                    esps.append((part, detail))
+            elif size >= 2 and root_mode(part, kind):
+                roots.append((part, detail))
+        except (InstallError, OSError, subprocess.CalledProcessError):
+            continue
+    return roots, esps
+
+
+def install():
+    check_source(SOURCE, encrypted=True)
+    heading("1 / 2    Choose an empty root partition")
+    print("  Use an empty Btrfs or ext4 filesystem, including one inside LUKS.")
+    print("  You'll unlock LUKS at the prompt. Existing files stop installation.")
+    print("  An unformatted Linux partition requires a separate ERASE confirmation.")
+    roots, esps = partitions()
+    if not roots:
+        raise InstallError("No available root. Prepare an unmounted GPT partition of at least 2 GiB.")
+    if not esps:
+        raise InstallError("No available FAT EFI System Partition. Check the GPT type and unmount it.")
+    root = choose("Root number", roots)
+    if not root:
+        return
+    heading("2 / 2    Choose the EFI System Partition")
+    print("  Keep existing loaders and their order. Add ix under /EFI/ix.")
+    esp = choose("EFI number", esps)
+    if not esp:
+        return
+    root.confirm_identity()
+    esp.confirm_identity()
+    mode = root_mode(root, probe(root.path).get("TYPE", ""))
+    if not mode:
+        raise InstallError("Root changed during selection. Start again.")
+    heading("Review the devices before installing")
+    if mode == "btrfs":
+        print("  No filesystem detected. Formatting destroys any data on this partition.")
+    result = subprocess.run([str(XP / "bin/xp-tui"), "--source", str(SOURCE),
+                             "--root", str(root.path), "--esp", str(esp.path), "--mode", mode])
+    if result.returncode == 0:
+        heading("ix installed    /    Remove the USB before the next boot")
+        print("  Choose ix in the firmware menu. Select ix (serial) only for a serial console.")
+        print("  Connect Wi-Fi if prompted. Ctrl-C at Codex opens your root shell.")
+    elif result.returncode == 2:
+        print("  ix files are installed. Choose /EFI/ix/ix.efi in the firmware file browser.")
+    elif result.returncode != 130:
+        print("  Installation stopped. Read the xp message above before trying again.")
+
+
+def main():
+    if os.geteuid() or not Path("/sys/firmware/efi").is_dir():
+        sys.exit("Boot the ix USB image in x86-64 UEFI mode with Secure Boot off.")
+    with Path("/run/ix-install.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        while True:
+            try:
+                heading("ix    /    twelve ports    /    x86-64 UEFI")
+                print("  Offline installation. The installed console has unrestricted root access.")
+                print("  [Enter] Install ix     [w] Live Wi-Fi     [s] Shell     [r] Reboot     [p] Power off")
+                action = input("\n  Action: ").strip().lower()
+                if action in ("", "i", "install"):
+                    install()
+                elif action in ("w", "wifi"):
+                    subprocess.run(["nmtui-connect"])
+                elif action in ("s", "shell"):
+                    subprocess.run(["/bin/bash", "--noprofile", "--norc", "-i"])
+                elif action in ("r", "reboot", "p", "poweroff"):
+                    run("systemctl", "reboot" if action.startswith("r") else "poweroff")
+                    return
+                else:
+                    print("  Choose one of the actions above.")
+            except KeyboardInterrupt:
+                print("\n  Interrupted. Inspect any changes before trying again.")
+            except EOFError:
+                return
+            except (InstallError, OSError, ValueError, subprocess.CalledProcessError) as error:
+                print(f"\n  {error}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

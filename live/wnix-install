@@ -1,12 +1,13 @@
 #!/usr/bin/python3 -I
 """Offline installer console. Only the guided path creates a partition table."""
 import fcntl
+import getpass
+import warnings
 import os
 import re
 import shutil
 import subprocess
 import sys
-import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,8 +17,8 @@ LOCK = Path("/run/wnix-install.lock")
 sys.path.insert(0, str(XP / "libexec"))
 sys.dont_write_bytecode = True
 from xp_storage import (  # noqa: E402
-    InstallError, Partition, block, check_source, live_disks, printable, probe,
-    require_inactive, run,
+    ESP_TYPE, FILESYSTEMS, InstallError, Partition, block, boot_label, check_source, live_disks, printable, probe,
+    kernel_args, require_inactive, run, cinnamon_metadata, CINNAMON_MINIMUM,
 )
 
 GIB = 1024**3
@@ -90,8 +91,7 @@ class Disk:
         return f"{self.path}   {self.size / GIB:.1f} GiB   {printable(model).strip()}"
 
     def partition(self):
-        esp, root = str(uuid.uuid4()), str(uuid.uuid4())
-        table = f"label: gpt\nsize=512MiB,type=U,uuid={esp}\ntype=L,uuid={root}\n"
+        table = "label: gpt\nsize=512MiB,type=U,name=WNIXEFI\ntype=L,name=WnixOS\n"
         # The selection might have gone stale during the confirmation prompt.
         # Hold a lock across reinspection and partitioning. Pass the same open
         # disk to sfdisk so a reused /dev name cannot redirect this write.
@@ -104,17 +104,79 @@ class Disk:
                             "--wipe-partitions=never", f"/proc/self/fd/{fd}"],
                            pass_fds=(fd,), input=table, check=True, text=True)
         run("udevadm", "settle", "--timeout=20")
-        parts = []
-        for ident in (esp, root):
-            part = Partition.read(Path("/dev/disk/by-partuuid") / ident)
-            if (part.partuuid != ident or part.sys.parent != self.sysfs
-                    or part.diskseq != self.sequence or probe(part.path).get("TYPE")):
+        return self.discover_partitions()
+
+    def discover_partitions(self):
+        # Resolve names only on the same kernel disk instance, then verify the
+        # global boot reference is unique. A stale udev link cannot redirect us.
+        expected = {"WNIXEFI": ("1", ESP_TYPE), "WnixOS": ("2", LINUX_FILESYSTEM)}
+        parts = {}
+        for number in self.sysfs.glob("*/partition"):
+            part = Partition.read(Path("/dev") / number.parent.name)
+            tags = probe(part.path)
+            name = tags.get("PART_ENTRY_NAME")
+            if (part.sys != number.parent or part.sys.parent != self.sysfs
+                    or part.diskseq != self.sequence or tags.get("TYPE")
+                    or name in parts or name not in expected
+                    or expected[name] != (number.read_text().strip(), part.gpt_type)
+                    or boot_label(part.path) != f"PARTLABEL={name}"):
                 raise InstallError("Unexpected partition after writing GPT. Inspect the disk.")
-            parts.append(str(part.path))
-        return parts
+            parts[name] = str(part.path)
+        if parts.keys() != expected.keys():
+            raise InstallError("Could not find both new partitions. Inspect the disk.")
+        return parts["WNIXEFI"], parts["WnixOS"]
 
 
-def guided(encrypted):
+def desktop_account():
+    reserved = set(cinnamon_metadata()["reserved"]) | {"root"}
+    print("  Choose a normal login for Cinnamon. It can administer Wnix with sudo.")
+    print("  Use 8 to 128 bytes for the login password. Disk encryption has its own passphrase.")
+    while True:
+        name = input("  Login name (Enter cancels): ").strip()
+        if not name:
+            return None
+        if re.fullmatch(r"[a-z][a-z0-9_-]{0,30}", name) and name not in reserved:
+            break
+        print("  Use an available lowercase name starting with a letter, up to 31 characters.")
+    with warnings.catch_warnings():
+        # Never allow getpass to fall back to echoing input, even on a serial TTY.
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            while True:
+                secret = getpass.getpass("  Login password (Enter cancels): ")
+                if not secret:
+                    return None
+                if not 8 <= len(secret.encode()) <= 128:
+                    print("  Enter a password of 8 to 128 bytes.")
+                    continue
+                if secret == getpass.getpass("  Confirm password: "):
+                    break
+                print("  Passwords did not match. Try again.")
+        except getpass.GetPassWarning:
+            raise InstallError("Cannot hide password input on this terminal.") from None
+    result = subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=(secret + "\n").encode(),
+                            stdout=subprocess.PIPE, check=True)
+    if not result.stdout.startswith(b"$6$"):
+        raise InstallError("Could not prepare the desktop login")
+    return name, result.stdout
+
+
+def launch_xp(*arguments, account=None):
+    command = [str(XP / "bin/xp-tui"), "--source", str(SOURCE), *arguments]
+    if account is None:
+        return run(*command)
+    name, hashed = account
+    # Only the installer inherits the read end. Neither the password nor its
+    # hash is written into the live overlay, a log, the environment or argv.
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, "rb"), os.fdopen(write_fd, "wb") as writer:
+        writer.write(hashed)
+        writer.close()
+        subprocess.run([*command, "--desktop-user", name, "--desktop-password-fd", str(read_fd)],
+                       pass_fds=(read_fd,), check=True)
+
+
+def guided(encrypted, account=None):
     for tool in ("sfdisk", "udevadm", "wipefs", "mkfs.fat", "mkfs.ext4", "tar", "unshare"):
         if not shutil.which(tool):
             raise InstallError(f"Missing installer tool: {tool}")
@@ -124,11 +186,13 @@ def guided(encrypted):
             continue
         try:
             disk = Disk.blank(Path("/dev") / entry.name)
+            if account and disk.size < CINNAMON_MINIMUM + GIB:
+                raise InstallError("Cinnamon needs a blank disk of at least 9 GiB")
             options.append((disk, disk.describe()))
         except (OSError, InstallError, subprocess.CalledProcessError) as error:
             print(f"  Skipped {entry.name}   {error}")
     if not options:
-        print("  No eligible disks. Use manual setup for existing partitions.")
+        print("  No eligible disks. Use Advanced for existing partitions.")
         return
     disk = choose("Disk number", options)
     if disk is None:
@@ -144,41 +208,130 @@ def guided(encrypted):
         print("  Cancelled before writing the disk.")
         return
     esp, root = disk.partition()
-    print("  GPT created. If you stop now, use manual setup to finish later.")
-    run(str(XP / "bin/xp-tui"), "--source", str(SOURCE), "--esp", esp, "--root", root,
-        "--mode", "new-luks-ext4" if encrypted else "ext4", "--format-esp")
+    print("  GPT created. If you stop now, use Advanced to finish later.")
+    launch_xp("--esp", esp, "--root", root, "--mode",
+              "new-luks-ext4" if encrypted else "ext4", "--format-esp", account=account)
+
+
+LINUX_FILESYSTEM = "0fc63daf-8483-4772-8e79-3d69d8477de4"
+LINUX_TYPES = {
+    LINUX_FILESYSTEM,
+    "ca7d7ccb-63ed-4c53-861c-1742536059cc",  # Linux LUKS
+    "4f68bce3-e8cd-4db1-96e7-fbcaf984b709",  # x86-64 Linux root
+}
+
+
+def partitions():
+    """List eligible partitions. xp repeats identity, activity and content checks."""
+    roots, esps = [], []
+    for node in sorted(Path("/sys/class/block").iterdir()):
+        if not (node / "partition").exists():
+            continue
+        try:
+            part = Partition.read(Path("/dev") / node.name)
+            part.require_writable()
+            require_inactive(part.path, part.sys, part.rdev)
+            tags = probe(part.path)
+            kind = tags.get("TYPE", "")
+            name = printable(tags.get("LABEL") or tags.get("PART_ENTRY_NAME") or "-")
+            size = int(part.size) * 512
+            description = f"{part.path}   {size / GIB:.2f} GiB   {kind or 'unformatted'}   {name}"
+            if part.gpt_type == ESP_TYPE and kind == "vfat":
+                esps.append((part, description))
+            elif (part.gpt_type in LINUX_TYPES and size >= 2 * GIB
+                  and kind in FILESYSTEMS | {"crypto_LUKS", ""}):
+                roots.append(((part, kind), description))
+        except (OSError, InstallError, subprocess.CalledProcessError):
+            continue
+    return roots, esps
+
+
+def existing(account=None):
+    heading("Install alongside another OS")
+    minimum = CINNAMON_MINIMUM if account else 2 * GIB
+    print(f"  Select an empty Linux partition of at least {minimum // GIB} GiB.")
+    print("  Existing filesystems must be empty. The EFI partition is never formatted.")
+    print("  Mounted, active and live USB partitions are hidden.")
+    roots, esps = partitions()
+    if account:
+        roots = [item for item in roots if int(item[0][0].size) * 512 >= minimum]
+    if not roots or not esps:
+        print("  Need both an available Linux partition and a FAT32 EFI partition on GPT.")
+        print("  Use Advanced to inspect the layout or create a partition.")
+        return
+    choice = choose("Root partition", roots)
+    if not choice:
+        return
+    part, kind = choice
+    if kind == "crypto_LUKS":
+        mode = "luks-keep"
+        print("  Keep this LUKS container. Enter its passphrase after the review.")
+        print("  Installation stops if the filesystem inside is not empty ext4 or Btrfs.")
+    elif kind:
+        mode = "keep"
+    else:
+        print("  No recognized filesystem. Formatting will erase this partition.")
+        mode = choose("Format", [
+            ("new-luks-btrfs", "LUKS2 encrypted Btrfs"),
+            ("btrfs", "Unencrypted Btrfs"),
+            ("ext4", "Unencrypted ext4"),
+        ], 1)
+        if not mode:
+            return
+    print("  Wnix adds EFI/WnixOS. Other loaders and the default boot order stay in place.")
+    esp = choose("EFI partition", esps, 1 if len(esps) == 1 else None)
+    if not esp:
+        return
+    part.confirm_identity()
+    esp.confirm_identity()
+    launch_xp("--root", str(part.path), "--esp", str(esp.path), "--mode", mode,
+              "--selected-root", part.partuuid, "--selected-esp", esp.partuuid,
+              "--selected-kind", kind, account=account)
 
 
 def configure():
-    heading("~ @   wnix     /     install ix")
-    print("  Offline install  •  12 ix packages  •  x86-64 UEFI")
+    heading("~ @   Wnix     /     Installer")
+    print("  Omarchy fork  /  ix base  /  x86-64 UEFI")
     print("  Enter accepts [defaults]. Type wifi, shell or q at a numbered prompt.")
     print("  Wi-Fi is optional. Connection details stay on the live system.")
-    print("  The installed console has root access without a login prompt.")
-    heading("1 / 3   Start here")
-    desktop = choose("Desktop", [
-        ("tty", "Console only     Wi-Fi and agents from a TTY"),
-        ("hyprland", "Hyprland         save a request for later"),
-        ("cinnamon", "Cinnamon         save a request for later"),
-    ], 1)
+    print("  A console install has root access without a login prompt.")
+    heading("1 / 3   Choose your system")
+    options = [("tty", "Wnix console     Wi-Fi, agents and your choice of package manager")]
+    if Path("/opt/wnix-cinnamon.tar.zst").is_file():
+        options.append(("cinnamon", "Wnix Cinnamon    Graphical login, browser, files and terminal"))
+    options.append(("ix", "ix base system   Minimal twelve-port OS with its own installer"))
+    desktop = choose("Desktop", options, 1)
     if not desktop:
+        return
+    if desktop == "ix":
+        print("  Starting the independent ix installer. Use a separate empty partition for each OS.")
+        subprocess.run(["/usr/local/bin/ix-install"], check=True)
         return
     heading("2 / 3   Add software")
     manager = choose("Package manager", [
-        ("nix", "Nix              included with ix, store under /nix"),
-        ("pacman", "pacman           save a request for /pkg/arch"),
-        ("emerge", "emerge           save a request for /pkg/gentoo"),
+        ("nix", "Nix (default)    included offline, store under /nix"),
+        ("pacman", "pacman           isolated Arch tools in /pkg/arch"),
+        ("emerge", "emerge           Gentoo in /pkg/gentoo, download on first use"),
     ], 1)
     if not manager:
         return
+    account = None
+    if desktop == "cinnamon":
+        account = desktop_account()
+        if not account:
+            return
     heading("3 / 3   Storage")
-    print("  Every install starts in the console with Nix.")
-    if (desktop, manager) != ("tty", "nix"):
-        print(f"  Saved plan after install: {desktop}, {manager}. Follow up with lord todo.")
+    if account:
+        print(f"  Cinnamon login: {account[0]}. Default package manager: {manager}.")
+        print("  The desktop uses Arch packages. Allow at least 8 GiB for the root partition.")
+    else:
+        print(f"  Starts in the console. Default manager: {manager}.")
+    minimum = 9 if account else 4
     mode = choose("Storage", [
-        ("encrypted", "Guided   Empty disk, 4 GiB or larger, encrypted with LUKS2"),
-        ("manual", "Manual   Existing partitions, shared EFI, LUKS or cfdisk"),
-        ("plain", "Guided   Empty disk, 4 GiB or larger, no encryption"),
+        ("existing", "Existing partition   Empty root, shared EFI, optional LUKS"),
+        ("encrypted", f"Empty disk           Create GPT and encrypted ext4, {minimum} GiB minimum"),
+        ("plain", f"Empty disk           Create GPT and plain ext4, {minimum} GiB minimum"),
+        ("manual", "Advanced             Partition editor, formatting, data mounts"),
     ], 1)
     if not mode:
         return
@@ -187,10 +340,34 @@ def configure():
         check_source(SOURCE)
         preferences = SOURCE / "etc/wnix/preferences"
         preferences.write_text(f"desktop={desktop}\nmanager={manager}\n")
-        if mode == "manual":
-            run(str(XP / "bin/xp"), "tui", str(SOURCE))
+        if mode == "existing":
+            existing(account)
+        elif mode == "manual":
+            launch_xp(account=account)
         else:
-            guided(mode == "encrypted")
+            guided(mode == "encrypted", account)
+
+
+def release_iso():
+    """Close only the temporary LUKS mapping explicitly requested by our GRUB entry."""
+    args = kernel_args()
+    mapper = Path("/dev/mapper/wnix_iso")
+    if (args.get("img_dev") != str(mapper) or args.get("copytoram") != "y"
+            or not args.get("img_loop") or not mapper.exists()):
+        return
+    spec = args.get("cryptdevice", "").split(":")
+    if len(spec) < 2 or spec[1] != mapper.name or not spec[0].startswith("PARTLABEL="):
+        return
+    _, sysfs, rdev = block(mapper)
+    source = list((sysfs / "slaves").iterdir())
+    if (len(source) != 1 or (sysfs / "dm/name").read_text().strip() != mapper.name
+            or not (sysfs / "dm/uuid").read_text().startswith("CRYPT-LUKS")
+            or probe(Path("/dev") / source[0].name).get("PART_ENTRY_NAME") != spec[0][10:]):
+        raise InstallError("Unexpected live ISO mapping. Reboot to close it before installing.")
+    # cryptsetup also rejects a busy mapping even if it was just mounted concurrently.
+    require_inactive(mapper.resolve(), sysfs, rdev)
+    run("cryptsetup", "close", mapper.name)
+    print("  Installer copied to RAM. Its source volume is locked again.")
 
 
 def main():
@@ -200,6 +377,7 @@ def main():
         sys.exit("Boot wnix in UEFI mode with Secure Boot off.")
     while True:
         try:
+            release_iso()
             configure()
         except EOFError:
             return
@@ -209,7 +387,7 @@ def main():
             print(f"\n  Installer stopped: {error}", file=sys.stderr)
         while True:
             try:
-                print("\n  After a successful install, boot the disk and run lord to get started.")
+                print("\n  After installation, remove the USB and choose the installed system at boot.")
                 action = input("  Press Enter to start over, type reboot, or type shell: ").strip()
                 if not action:
                     break

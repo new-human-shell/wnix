@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Wnix Quick Start
+Comment=Keyboard shortcuts, Wi-Fi, package managers and agents
+Icon=help-browser
+Exec=xed /usr/local/share/wnix/Quick-Start.txt
+Terminal=false
+Categories=Utility;
+Keywords=help;lord;wifi;ix;keyboard;agent;packages;

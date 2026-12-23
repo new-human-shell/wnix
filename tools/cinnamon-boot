@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Run as mapped root in a private mount namespace, after configuring the desktop.
+set -euo pipefail
+root=$(realpath -e "${1:?Expected the unpacked desktop directory}")
+[[ $EUID == 0 && $root != / && -x $root/usr/bin/mkinitcpio && -f $root/etc/arch-release ]]
+kernels=("$root"/usr/lib/modules/*/vmlinuz)
+[[ ${#kernels[@]} == 1 && -s ${kernels[0]} ]] || { echo "Expected one Arch kernel" >&2; exit 1; }
+version=$(basename "$(dirname "${kernels[0]}")")
+install -d "$root"/{ix,efi,boot,etc/initcpio/{install,hooks,post},etc/mkinitcpio.d}
+install -m644 "${kernels[0]}" "$root/boot/vmlinuz-linux"
+
+cat > "$root/etc/mkinitcpio.d/linux.preset" <<'EOF'
+ALL_config="/etc/mkinitcpio-wnix.conf"
+ALL_kver="/boot/vmlinuz-linux"
+PRESETS=('default')
+default_image="/boot/wnix-desktop.img"
+EOF
+cat > "$root/etc/mkinitcpio-wnix.conf" <<'EOF'
+# The build machine may have completely different hardware from the target.
+MODULES=(btrfs ext4 nvme virtio_pci virtio_blk)
+HOOKS=(base udev modconf keyboard block encrypt filesystems wnix-desktop)
+COMPRESSION="zstd"
+EOF
+cat > "$root/etc/initcpio/install/wnix-desktop" <<'EOF'
+#!/usr/bin/env bash
+build() { add_runscript; }
+help() { echo "Start Wnix Cinnamon with the underlying system mounted at /ix."; }
+EOF
+cat > "$root/etc/initcpio/hooks/wnix-desktop" <<'EOF'
+#!/usr/bin/ash
+run_latehook() {
+    # Bind first, then move both mounts. A recursive bind would also expose
+    # the desktop's live /dev, /proc and /sys through /ix/pkg/arch.
+    if [ -x /sysroot/pkg/arch/usr/lib/systemd/systemd ] &&
+       mkdir /run/wnix-desktop &&
+       mount --bind /sysroot/pkg/arch /run/wnix-desktop &&
+       mount --move /sysroot /run/wnix-desktop/ix &&
+       mount --move /run/wnix-desktop /sysroot; then
+        rmdir /run/wnix-desktop
+        return 0
+    fi
+    err "Could not mount the Wnix desktop. Reboot and choose console recovery."
+    launch_interactive_shell --exec
+}
+EOF
+# Standard Arch kernel updates regenerate the preset above. Publish only a
+# complete pair and only to this install's existing, label-selected directory.
+cat > "$root/etc/initcpio/post/wnix-desktop" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ ${2:-} == /boot/wnix-desktop.img ]] || exit 0
+esp=/efi
+dest=$esp/EFI/WnixOS
+mounted=0
+work=
+cleanup() {
+    if [[ -n $work ]]; then
+        for name in desktop-linux desktop-initrd; do
+            [[ ! -e $work/$name ]] || unlink "$work/$name"
+        done
+        rmdir "$work"
+    fi
+    if (( mounted )); then umount "$esp"; fi
+}
+trap cleanup EXIT
+if ! mountpoint -q "$esp"; then
+    mount "$esp"
+    mounted=1
+fi
+spec=$(findmnt --fstab -nr -o SOURCE -M "$esp")
+[[ $spec == LABEL=* && $(findmnt -nr -o FSTYPE -M "$esp") == vfat &&
+   /dev/disk/by-label/${spec#LABEL=} -ef $(findmnt -nr -o SOURCE -M "$esp") &&
+   -s $dest/wnix.efi && -s $dest/limine.conf && -s $dest/desktop-linux &&
+   -s $dest/desktop-initrd && -s /boot/vmlinuz-linux && -s $2 ]] || {
+    echo "Cannot identify the Wnix ESP. Check /efi and rerun mkinitcpio -p linux." >&2
+    exit 1
+}
+work=$(mktemp -d "$dest/.update.XXXXXXXX")
+cp /boot/vmlinuz-linux "$work/desktop-linux"
+cp "$2" "$work/desktop-initrd"
+sync -f "$work"
+mv -fT "$work/desktop-initrd" "$dest/desktop-initrd"
+mv -fT "$work/desktop-linux" "$dest/desktop-linux"
+sync -f "$dest"
+EOF
+chmod 755 "$root"/etc/initcpio/{install,hooks,post}/wnix-desktop
+mount --rbind /dev "$root/dev"
+mount -t proc proc "$root/proc"
+mount --rbind /sys "$root/sys"
+chroot "$root" /usr/bin/env -i PATH=/usr/bin:/usr/sbin:/bin:/sbin LC_ALL=C \
+    mkinitcpio --nopost -k "$version" -c /etc/mkinitcpio-wnix.conf -g /boot/wnix-desktop.img

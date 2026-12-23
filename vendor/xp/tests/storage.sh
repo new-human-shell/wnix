@@ -26,13 +26,13 @@ fresh_disk() {
     loop=
     rm -f "$scratch/disk"
     truncate -s 2G "$scratch/disk"
-    printf '%s\n' 'label: gpt' 'size=128M,type=U' 'size=1536M,type=L' 'type=L' |
+    printf '%s\n' 'label: gpt' 'size=128M,type=U,name=EFI' 'size=1536M,type=L,name=ix' 'type=L,name=Data' |
         sfdisk --quiet "$scratch/disk"
     loop=$(losetup --find --partscan --show "$scratch/disk")
     root=${loop}p2
     esp=${loop}p1
     data=${loop}p3
-    mkfs.fat -F 32 "$esp"
+    mkfs.fat -F 32 -n EFI "$esp"
 }
 
 xp() {
@@ -59,9 +59,9 @@ test ! -e "$scratch/mount/old-wnix"
 grep -q ' / ext4 defaults ' "$scratch/mount/etc/fstab"
 umount "$scratch/mount"
 mount -o ro "$esp" "$scratch/mount"
-test -s "$scratch/mount/EFI/ix/ix.efi"
+test -s "$scratch/mount/EFI/WnixOS/wnix.efi"
 test -s "$scratch/mount/EFI/BOOT/BOOTX64.EFI"
-printf 'title ix\nefi /EFI/ix/ix.efi\n' | cmp - "$scratch/mount/loader/entries/ix.conf"
+printf 'title Wnix\nefi /EFI/WnixOS/wnix.efi\n' | cmp - "$scratch/mount/loader/entries/wnix-os.conf"
 umount "$scratch/mount"
 
 # Reuse the actual LUKS header and passphrase while formatting its inside.
@@ -87,25 +87,24 @@ mapper=xp-test-$$
 mount -o ro,rescue=nologreplay,subvolid=5 "/dev/mapper/$mapper" "$scratch/mount"
 test -x "$scratch/mount/init"
 cmp "$source/etc/profile" "$scratch/mount/etc/profile"
-grep -qx "ix-root UUID=$uuid none luks" "$scratch/mount/etc/crypttab"
+grep -qx "ix-root PARTLABEL=ix none luks" "$scratch/mount/etc/crypttab"
 grep -q ' / btrfs defaults,subvolid=5 ' "$scratch/mount/etc/fstab"
 umount "$scratch/mount"
 cryptsetup close "$mapper"
 mapper=
 mount "$esp" "$scratch/mount"
-test -s "$scratch/mount/EFI/ix/initrd"
+test -s "$scratch/mount/EFI/WnixOS/initrd"
 "$here/bin/xp" boot "$scratch/mount"
-printf 'title ix\nefi /EFI/ix/ix.efi\n' | cmp - "$scratch/mount/loader/entries/ix.conf"
+printf 'title Wnix\nefi /EFI/WnixOS/wnix.efi\n' | cmp - "$scratch/mount/loader/entries/wnix-os.conf"
 grep -qx 'other loader' "$scratch/mount/EFI/BOOT/BOOTX64.EFI"
 grep -qx 'default other.conf' "$scratch/mount/loader/loader.conf"
 grep -qx 'title other' "$scratch/mount/loader/entries/other.conf"
-grep -q "xp.luks=$uuid root=/dev/mapper/ix-root " "$scratch/mount/EFI/ix/limine.conf"
+grep -q "xp.luks=PARTLABEL=ix root=/dev/mapper/ix-root " "$scratch/mount/EFI/WnixOS/limine.conf"
 umount "$scratch/mount"
 
 # Keep an empty encrypted root and a populated, already-open data filesystem.
 fresh_disk
 cryptsetup luksFormat -q --type luks2 --pbkdf pbkdf2 --iter-time 100 --key-file "$scratch/key" "$data"
-data_uuid=$(cryptsetup luksUUID "$data")
 cryptsetup open --key-file "$scratch/key" "$data" "xp-data-$$"
 data_mapper=xp-data-$$
 mkfs.btrfs -q "/dev/mapper/$data_mapper"
@@ -131,9 +130,9 @@ mapper=xp-test-$$
 test "$(blkid -p -s UUID -o value "/dev/mapper/$mapper")" = "$fsuuid"
 mount -o ro,noload "/dev/mapper/$mapper" "$scratch/mount"
 test -x "$scratch/mount/init"
-grep -qx "ix-root UUID=$uuid none luks" "$scratch/mount/etc/crypttab"
-grep -qx "ix-$data_uuid UUID=$data_uuid none luks" "$scratch/mount/etc/crypttab"
-grep -qx "/dev/mapper/ix-$data_uuid /home/jason/Desktop auto nodev,nosuid 0 0" "$scratch/mount/etc/fstab"
+grep -qx "ix-root PARTLABEL=ix none luks" "$scratch/mount/etc/crypttab"
+grep -qx "ix-data-Data PARTLABEL=Data none luks" "$scratch/mount/etc/crypttab"
+grep -qx "/dev/mapper/ix-data-Data /home/jason/Desktop auto nodev,nosuid 0 0" "$scratch/mount/etc/fstab"
 test -d "$scratch/mount/home/jason/Desktop"
 test ! -e "$scratch/mount/home/jason/Desktop/sentinel"
 umount "$scratch/mount"

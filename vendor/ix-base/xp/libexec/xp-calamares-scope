@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Expose inactive whole disks to the graphical partition editor."""
+import contextlib
+import json
+import os
+from pathlib import Path
+import pwd
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def mounted_devices():
+    active = set()
+    namespaces = set()
+    for process in Path("/proc").glob("[0-9]*"):
+        try:
+            namespace = (process / "ns/mnt").stat().st_ino
+            if namespace in namespaces:
+                continue
+            entries = (process / "mountinfo").read_text(errors="surrogateescape").splitlines()
+        except OSError:
+            continue
+        namespaces.add(namespace)
+        for entry in entries:
+            fields = entry.split()
+            active.add(fields[2])
+            source = fields[fields.index("-") + 2]
+            if source.startswith("/dev/"):
+                active.add(source)
+    swaps = Path("/proc/swaps")
+    if swaps.exists():
+        active.update(line.split()[0] for line in swaps.read_text().splitlines()[1:])
+    return active
+
+
+def device_tree():
+    output = subprocess.check_output(
+        ["lsblk", "--json", "--bytes", "--paths", "--tree", "--output",
+         "NAME,TYPE,SIZE,MAJ:MIN,MOUNTPOINTS"],
+        text=True,
+    )
+    return json.loads(output)["blockdevices"]
+
+
+def nodes(row):
+    yield row
+    for child in row.get("children", []):
+        yield from nodes(child)
+
+
+def is_idle(disk, active):
+    for entry in nodes(disk):
+        device_id = entry["maj:min"]
+        if (entry["name"] in active or device_id in active
+                or any(entry.get("mountpoints") or [])):
+            return False
+        sys = Path("/sys/dev/block") / device_id
+        if not sys.exists() or any((sys / "holders").iterdir()):
+            return False
+    return True
+
+
+def serial(device):
+    return (Path("/sys/dev/block") / device / "diskseq").read_text().strip()
+
+
+def executable(name, paths):
+    for path in paths:
+        if os.access(path, os.X_OK) and Path(path).is_file():
+            return str(path)
+    sys.exit(f"xp: install {name} to use the Calamares partition editor")
+
+
+def system_bus(command):
+    # KPMCore executes partition commands in its D-Bus helper. Its helper
+    # must share our namespace, so it sees the same masked device nodes.
+    polkit = executable("Polkit", [
+        "/usr/lib/polkit-1/polkitd", "/usr/libexec/polkitd",
+        "/run/current-system/sw/lib/polkit-1/polkitd",
+    ])
+    system_lib = Path("/usr/lib")
+    helpers = [Path("/usr/libexec/kpmcore_externalcommand")]
+    helpers.extend(system_lib.glob("*/libexec/kpmcore_externalcommand"))
+    if command[0].startswith("/nix/store/"):
+        home = Path(command[0]).parent.parent
+        closure = subprocess.check_output(["nix", "path-info", "-r", str(home)], text=True)
+        helpers.extend(Path(path) / "libexec/kpmcore_externalcommand"
+                       for path in closure.splitlines() if "-kpmcore-" in path)
+    helper = executable("KPMCore", helpers)
+
+    with tempfile.TemporaryDirectory(prefix="xp-dbus-") as work, contextlib.ExitStack() as cleanup:
+        directory = Path(work)
+        # Polkit may run as a dedicated service user. Root and that account
+        # can reach the private socket; D-Bus refuses the other peers.
+        directory.chmod(0o711)
+        users = ["root"]
+        for user in ["polkitd", "polkituser"]:
+            try:
+                pwd.getpwnam(user)
+                users.append(user)
+            except KeyError:
+                continue
+        allowed = "".join(f'<allow user="{user}"/>' for user in users)
+        address = f"unix:path={directory / 'bus'}"
+        config = directory / "dbus.conf"
+        config.write_text(
+            '<busconfig><type>system</type><auth>EXTERNAL</auth>'
+            f'<listen>{address}</listen><policy context="default">'
+            '<deny user="*"/>' + allowed +
+            '<allow own="*"/><allow send_destination="*"/>'
+            '<allow receive_sender="*"/></policy></busconfig>'
+        )
+        env = dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=address)
+
+        def daemon(args):
+            process = subprocess.Popen(args, env=env)
+            def stop():
+                if process.poll() is None:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait()
+            cleanup.callback(stop)
+            return process
+
+        bus = daemon(["dbus-daemon", "--nofork", f"--config-file={config}"])
+        for _ in range(100):
+            if (directory / "bus").exists():
+                break
+            if bus.poll() is not None:
+                sys.exit("xp: the private D-Bus server stopped")
+            time.sleep(0.05)
+        authority = daemon([polkit, "--no-debug"])
+        partitioner = daemon([helper])
+        for service, process in [
+            ("org.freedesktop.PolicyKit1", authority),
+            ("org.kde.kpmcore.helperinterface", partitioner),
+        ]:
+            for _ in range(100):
+                result = subprocess.run([
+                    "dbus-send", "--system", "--print-reply", "--reply-timeout=1000",
+                    "--dest=org.freedesktop.DBus",
+                    "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner",
+                    f"string:{service}",
+                ], env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                if "boolean true" in result.stdout:
+                    break
+                if process.poll() is not None:
+                    sys.exit(f"xp: private service {service} stopped")
+                time.sleep(0.05)
+            else:
+                sys.exit(f"xp: private service {service} did not start")
+        return subprocess.run(command, env=env).returncode
+
+
+def prepare(command):
+    active = mounted_devices()
+    tree = device_tree()
+    available = [disk for disk in tree if disk["type"] == "disk" and disk["size"] > 0
+                 and is_idle(disk, active)]
+    visible = {entry["maj:min"] for disk in available for entry in nodes(disk)}
+
+    # The process already has a private mount namespace. Bind over the real
+    # device nodes so all their aliases also become unavailable to Calamares.
+    for entry in Path("/sys/dev/block").iterdir():
+        if entry.name in visible:
+            continue
+        metadata = dict(line.split("=", 1) for line in
+                        (entry / "uevent").read_text().splitlines() if "=" in line)
+        dev = Path("/dev") / metadata["DEVNAME"]
+        if dev.exists() and stat.S_ISBLK(dev.stat().st_mode):
+            subprocess.run(["mount", "--bind", "/dev/null", str(dev)], check=True)
+
+    os.environ["XP_CALAMARES_DEVICES"] = json.dumps(
+        {disk["maj:min"]: serial(disk["maj:min"]) for disk in available}
+    )
+    return system_bus(command)
+
+
+def verify():
+    snapshot = json.loads(os.environ.get("XP_CALAMARES_DEVICES", "{}"))
+    active = mounted_devices()
+    disks = {disk["maj:min"]: disk for disk in device_tree()}
+    if not snapshot or any(
+        device not in disks or serial(device) != sequence or not is_idle(disks[device], active)
+        for device, sequence in snapshot.items()
+    ):
+        sys.exit("An installable disk became active. Close the installer and reopen it.")
+
+
+def main():
+    args = sys.argv[1:]
+    if args == ["--verify"]:
+        verify()
+        return 0
+    if not args:
+        sys.exit("usage: xp-calamares-scope CALAMARES [OPTIONS]")
+    namespace = os.readlink("/proc/self/ns/mnt")
+    if args[0] != "--private-mounts":
+        os.execvp("unshare", ["unshare", "--mount", "--propagation", "private",
+                              sys.executable, str(Path(__file__).resolve()),
+                              "--private-mounts", namespace, *args])
+    if len(args) < 3 or namespace in {args[1], os.readlink("/proc/1/ns/mnt")}:
+        sys.exit("xp: Calamares requires a separate private mount namespace")
+
+    def stop(signum, _frame):
+        raise SystemExit(128 + signum)
+
+    for signum in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(signum, stop)
+    return prepare(args[2:])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

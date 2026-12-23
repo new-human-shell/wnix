@@ -15,11 +15,11 @@ sys.dont_write_bytecode = True
 from xp_efi import default_esp  # noqa: E402
 from xp_mounts import selected_mounts  # noqa: E402
 from xp_storage import (  # noqa: E402
-    ESP_TYPE, FILESYSTEMS, InstallError, Partition, block, block_mounts,
+    ESP_TYPE, FILESYSTEMS, InstallError, Partition, block, block_mounts, boot_label,
     check_boot_directory, check_btrfs_device, check_empty, check_source, crypt_image,
-    ensure_clean_kernel_mount, live_disks, mount_flags, mounts,
+    ensure_clean_kernel_mount, holds_installer, image_partitions, live_disks, mount_flags, mounts,
     printable, probe, require_guid, require_inactive, require_unique_partuuid, run,
-    whole_mount,
+    whole_mount, check_desktop, require_esp_space, CINNAMON_MINIMUM,
 )
 
 MODES = {
@@ -48,12 +48,14 @@ def list_partitions():
     for entry in sorted(Path("/sys/class/block").iterdir()):
         device = Path("/dev") / entry.name
         if (not (entry / "partition").exists() or not device.is_block_device()
-                or entry.resolve().parent in media):
+                or entry.resolve().parent in media or entry.resolve() in image_partitions()):
             continue
         try:
             info = probe(device)
         except subprocess.CalledProcessError:
             info = {}
+        if holds_installer(info):
+            continue
         filesystem = info.get("TYPE", "")
         label = printable(info.get("LABEL", info.get("PART_ENTRY_NAME", "")))
         size = int((entry / "size").read_text()) * 512 / (1 << 30)
@@ -69,11 +71,15 @@ def editor():
     if not choice:
         return
     disk, disk_sys, rdev = block(choice)
+    if disk_sys in live_disks() or any(node.parent == disk_sys for node in image_partitions()):
+        raise InstallError("Cannot repartition the disk containing the live installer")
     if (disk_sys / "partition").exists() or (disk_sys / "ro").read_text().strip() != "0":
         raise InstallError("Select a writable whole disk")
     require_inactive(disk, disk_sys, rdev)
     for part in disk_sys.iterdir():
         if (part / "partition").is_file():
+            if holds_installer(probe(Path("/dev") / part.name)):
+                raise InstallError("Cannot edit the disk containing the live installer")
             require_inactive(*block(Path("/dev") / part.name))
     if ask(f"Type {disk} to open its partition editor: ") != str(disk):
         return
@@ -81,7 +87,7 @@ def editor():
 
 
 def choose(args):
-    print("xp — install all twelve ix packages")
+    print("Wnix  /  Advanced storage")
     print("Select a root partition and an EFI System Partition. Enter cancels.")
     while not args.root:
         list_partitions()
@@ -195,7 +201,7 @@ def open_root(partition, mode, password_fd):
         yield path, ""
         return
     if mode.startswith("new-luks-"):
-        run("cryptsetup", "luksFormat", "--type", "luks2", str(path))
+        run("cryptsetup", "luksFormat", "--type", "luks2", "--label", "WnixCrypt", str(path))
     uuid = require_guid(probe(path).get("UUID", ""), "LUKS UUID")
     name = f"xp-install-{os.getpid()}"
     arguments = ["cryptsetup", "open", "--type", "luks", str(path), name]
@@ -226,7 +232,7 @@ def format_root(device, filesystem):
         raise InstallError(f"{device} is read-only")
     run("wipefs", "--all", "--lock=no", "--", str(device))
     force = "-F" if filesystem == "ext4" else "-f"
-    run(f"mkfs.{filesystem}", force, "-L", "ix", str(device))
+    run(f"mkfs.{filesystem}", force, "-L", "Wnix", str(device))
 
 
 def install(args):
@@ -234,11 +240,23 @@ def install(args):
     source = check_source(args.source)
     root = Partition.read(args.root)
     esp = Partition.read(args.esp)
+    required = check_desktop(source, args.desktop_user, args.desktop_password_fd)
+    if required:
+        if int(root.size) * 512 < CINNAMON_MINIMUM:
+            raise InstallError("Choose a root partition of at least 8 GiB for Cinnamon.")
+        if args.format_esp:
+            require_esp_space(int(esp.size) * 512, required)
     require_unique_partuuid(root)
     require_unique_partuuid(esp)
     if root.rdev == esp.rdev or root.gpt_type == ESP_TYPE or esp.gpt_type != ESP_TYPE:
         raise InstallError("Choose separate Linux root and GPT EFI System partitions")
-    root_kind = probe(root.path).get("TYPE")
+    root_kind = probe(root.path).get("TYPE", "")
+    def verify_selection():
+        if args.selected_root and (root.partuuid != args.selected_root
+                                   or esp.partuuid != args.selected_esp
+                                   or probe(root.path).get("TYPE", "") != args.selected_kind):
+            raise InstallError("The selected partition changed. Start over.")
+    verify_selection()
     if mode.startswith("luks-") and root_kind != "crypto_LUKS":
         raise InstallError(f"{root.path} is not an existing LUKS container")
     if args.password_fd is not None and (args.password_fd <= 2 or not mode.startswith("luks-")):
@@ -247,7 +265,7 @@ def install(args):
         raise InstallError("The existing root must contain ext4 or Btrfs")
     if not args.format_esp and probe(esp.path).get("TYPE") != "vfat":
         raise InstallError("Choose a FAT EFI System Partition or explicitly format one")
-    data = selected_mounts(args.mount, root, esp)
+    data = selected_mounts(args.mount, root, esp, desktop_user=args.desktop_user)
     check_tools(mode, args.format_esp)
     with contextlib.ExitStack() as stack:
         for partition in (root, esp):
@@ -263,13 +281,15 @@ def install(args):
         if args.format_esp and esp_present:
             raise InstallError(f"Unmount {esp.path} before choosing to format it")
         print(f"Source: {source}")
-        print(f"Root:   {root.path} ({root.partuuid})")
+        root_ref = boot_label(root.path) if mode.endswith("keep") or mode.startswith("luks-") else "new filesystem"
+        esp_ref = "LABEL=WNIXEFI" if args.format_esp else boot_label(esp.path, esp=True)
+        print(f"Root:   {root.path} ({root_ref})")
         print(f"        {MODES[mode]}")
-        print(f"ESP:    {esp.path} ({esp.partuuid})")
+        print(f"ESP:    {esp.path} ({esp_ref})")
         print("        " + ("Erase the partition and format it as FAT32" if args.format_esp
-                            else "Keep the filesystem and add EFI/ix"))
+                            else "Keep the filesystem and add EFI/WnixOS"))
         for (device, _), volume in zip(args.mount, data):
-            print(f"Data:   Keep {device} (LUKS {volume.uuid}), mount at {volume.path} on boot")
+            print(f"Data:   Keep {device} (LUKS {volume.spec}), mount at {volume.path} on boot")
         work = stack.enter_context(workspace())
         root_mount = work / "root"
         esp_mount = work / "esp"
@@ -277,9 +297,11 @@ def install(args):
             verify_retained_root(root.path, root_mount, root_kind)
         if esp_present:
             check_boot_directory(esp_present)
+            require_esp_space(shutil.disk_usage(esp_present).free, required)
         elif not args.format_esp:
             with mounted(esp.path, esp_mount, "vfat", "ro,nosuid,nodev,noexec"):
                 check_boot_directory(esp_mount)
+                require_esp_space(shutil.disk_usage(esp_mount).free, required)
         if args.plan:
             if mode == "luks-keep":
                 print("xp will verify the inner filesystem after unlocking.")
@@ -292,11 +314,11 @@ def install(args):
             print("Cancelled.")
             return
 
-        if "luks" in mode or data:
-            os.environ["XP_CRYPT_INITRD"] = str(crypt_image(source, work))
+        os.environ["XP_CRYPT_INITRD"] = str(crypt_image(source, work))
         root.confirm_identity()
         esp.confirm_identity()
-        if data != selected_mounts(args.mount, root, esp):
+        verify_selection()
+        if data != selected_mounts(args.mount, root, esp, desktop_user=args.desktop_user):
             raise InstallError("A data volume changed during confirmation")
         root.require_writable()
         esp.require_writable()
@@ -321,9 +343,10 @@ def install(args):
             verify_retained_root(device, root_mount, filesystem)
         if args.format_esp:
             run("wipefs", "--all", "--lock=no", "--", str(esp.path))
-            run("mkfs.fat", "-F", "32", "-n", "IXEFI", str(esp.path))
+            run("mkfs.fat", "-F", "32", "-n", "WNIXEFI", str(esp.path))
             actual_esp = stack.enter_context(mounted(esp.path, esp_mount, "vfat", "rw,nosuid,nodev,noexec"))
             check_boot_directory(actual_esp)
+        require_esp_space(shutil.disk_usage(actual_esp).free, required)
         if not mode.endswith("keep"):
             format_root(device, mode.rsplit("-", 1)[-1])
         tags = probe(device)
@@ -337,21 +360,30 @@ def install(args):
         if luks:
             command.append(luks)
         for volume in data:
-            command.extend(["--mount", volume.uuid, volume.path])
+            command.extend(["--mount", volume.spec, volume.path])
         # Preserve xp-deploy's distinct exit status for a completed install
         # that needs boot registration repaired.
-        return subprocess.run(command).returncode
+        fds = ()
+        if args.desktop_user:
+            command.extend(["--desktop-user", args.desktop_user,
+                            "--desktop-password-fd", str(args.desktop_password_fd)])
+            fds = (args.desktop_password_fd,)
+        return subprocess.run(command, pass_fds=fds).returncode
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Install ix from a staged conveniences tree")
+    parser = argparse.ArgumentParser(description="Install Wnix from a staged conveniences tree")
     parser.add_argument("--source", default=os.environ.get("XP_SOURCE"))
     parser.add_argument("--root")
     parser.add_argument("--esp")
     parser.add_argument("--mode", choices=MODES)
+    for flag in ("--selected-root", "--selected-esp", "--selected-kind"):
+        parser.add_argument(flag, help=argparse.SUPPRESS)
     parser.add_argument("--mount", nargs=2, action="append", default=[], metavar=("DEVICE", "PATH"),
                         help="keep a LUKS data partition and unlock it at PATH on boot (repeatable)")
     parser.add_argument("--password-fd", type=int, help=argparse.SUPPRESS)
+    parser.add_argument("--desktop-user", help=argparse.SUPPRESS)
+    parser.add_argument("--desktop-password-fd", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--format-esp", action="store_true")
     parser.add_argument("--plan", action="store_true", help="check the plan read-only")
     args = parser.parse_args()
@@ -360,16 +392,19 @@ def main():
     if not args.source:
         parser.error("pass --source or set XP_SOURCE to the staged ix tree")
     check_source(args.source)
+    fds = [fd for fd in (args.password_fd, args.desktop_password_fd) if fd is not None]
+    if any(fd <= 2 for fd in fds) or len(set(fds)) != len(fds):
+        raise InstallError("Use separate input pipes for account and encryption credentials.")
     if not os.environ.get("XP_TUI_PARENT_NAMESPACE"):
-        if args.password_fd is not None:
-            os.set_inheritable(args.password_fd, True)
+        for fd in fds:
+            os.set_inheritable(fd, True)
         os.environ["XP_TUI_PARENT_NAMESPACE"] = os.readlink("/proc/self/ns/mnt")
         os.execvp("unshare", ["unshare", "--mount", "--propagation", "private",
                                sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
     if os.environ.pop("XP_TUI_PARENT_NAMESPACE") == os.readlink("/proc/self/ns/mnt"):
         raise InstallError("Could not isolate installer mounts")
-    if args.password_fd is not None:
-        os.set_inheritable(args.password_fd, False)
+    for fd in fds:
+        os.set_inheritable(fd, False)
     if (args.root and args.esp and args.mode) or choose(args):
         return install(args)
 

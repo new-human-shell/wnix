@@ -1,8 +1,91 @@
 #!/bin/sh
-# One reversible profile. Never unpack a distro archive over /.
+# Use independent package roots and leave the ix base intact.
 set -eu
 profile=/pkg/nix/default
 rev=$(cat /etc/wnix/nixpkgs.rev)
+# The selected manager handles ordinary package requests. Explicitly mapped
+# catalog commands always use their reviewed Nix attribute.
+manager=nix
+if [ -f /etc/wnix/preferences ]; then
+    manager=$(sed -n 's/^manager=//p' /etc/wnix/preferences)
+fi
+case "$manager" in
+    nix|pacman|emerge) ;;
+    *) echo 'Expected manager=nix, pacman or emerge in /etc/wnix/preferences' >&2; exit 2 ;;
+esac
+usage() {
+    printf 'Selected manager: %s\n' "$manager"
+    cat <<'HELP'
+  lord pkg setup             Prepare or check the selected environment
+  lord pkg install NAME      Install a package using the selected manager
+  lord pkg list              Show installed packages
+  lord pkg run NAME [ARGS]   Run a program in its package environment
+  lord pkg shell             Enter the selected environment
+  lord pkg sync              Refresh Arch or Gentoo, including Arch upgrades
+  lord pkg remove NAME       Remove a package
+
+  Nix profiles: lord pkg latest NAME | history | rollback | pin
+  Use lord pkg nix install NAME for Nix with any selection.
+  Use pacman -Syu or emerge --sync in the corresponding installation.
+  Package roots: /pkg/arch, /pkg/gentoo and the /pkg/nix/default profile.
+HELP
+}
+case ${1:-help} in
+    nix) manager=nix; shift ;;
+    pin|history|rollback|latest) manager=nix ;;
+    install) case ${2-} in 'nixpkgs#'*) manager=nix ;; esac ;;
+esac
+case ${1:-help} in
+    help|-h|--help) usage; exit ;;
+    manager) echo "$manager"; exit ;;
+    setup)
+        case $manager in
+            pacman) exec /bin/pacman -Q pacman archlinux-keyring ;;
+            emerge) exec /bin/emerge --version ;;
+            nix) exec nix --version ;;
+        esac ;;
+    run|shell)
+        if [ "$1" = shell ]; then
+            if [ "$manager" = nix ]; then set -- run /bin/sh -i; else set -- run /bin/bash -i; fi
+        fi
+        shift
+        [ "$#" -gt 0 ] || { usage >&2; exit 2; }
+        if [ "$manager" = nix ]; then
+            PATH=$profile/bin:$PATH
+            export PATH
+            exec "$@"
+        fi
+        if [ "$manager" = emerge ] && [ ! -x /pkg/gentoo/usr/bin/emerge ]; then
+            /bin/wnix-stage3
+        fi
+        exec /bin/wnix-enter "$manager" "$@" ;;
+esac
+if [ "$manager" != nix ]; then
+    case "$1" in
+        install|remove)
+            [ "$#" = 2 ] || { usage >&2; exit 2; }
+            case "$2" in
+                ''|[-.]*|*[!a-zA-Z0-9_./+-]*|*..*|/*|*/)
+                    echo 'Expected a package name or category/name' >&2; exit 2 ;;
+            esac ;;
+        list|sync) [ "$#" = 1 ] || { usage >&2; exit 2; } ;;
+        *) usage >&2; exit 2 ;;
+    esac
+    case "$manager/$1" in
+        pacman/install) exec /bin/pacman -Syu --needed -- "$2" ;;
+        pacman/remove) exec /bin/pacman -R -- "$2" ;;
+        pacman/list) exec /bin/pacman -Q ;;
+        pacman/sync) exec /bin/pacman -Syu ;;
+        emerge/install)
+            if [ ! -f /pkg/gentoo/var/db/repos/gentoo/profiles/repo_name ]; then
+                /bin/emerge --sync
+            fi
+            exec /bin/emerge --ask "$2" ;;
+        emerge/remove) exec /bin/emerge --ask --depclean "$2" ;;
+        emerge/list) exec /bin/wnix-enter emerge /bin/bash -c 'cd /var/db/pkg && printf "%s\n" */*' ;;
+        emerge/sync) exec /bin/emerge --sync ;;
+    esac
+fi
 case ${1:-help} in
     install|latest)
         [ "$#" = 2 ] || { echo "Usage: lord pkg $1 NAME" >&2; exit 2; }
@@ -20,10 +103,5 @@ case ${1:-help} in
         exec nix profile "$action" --profile "$profile" "$@"
         ;;
     pin) echo "$rev" ;;
-    *)
-        echo 'lord pkg install NAME   Add a package from the pinned nixpkgs revision'
-        echo 'lord pkg latest NAME    Follow nixos-unstable for this addition'
-        echo 'lord pkg list | history | rollback | remove NAME | pin'
-        echo 'Packages live in /nix/store. The active profile is /pkg/nix/default.'
-        ;;
+    *) usage >&2; exit 2 ;;
 esac

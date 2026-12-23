@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# A fresh Arch root, separate from the live OS and its pacman hooks.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export LC_ALL=C
+scratch=$PWD/build
+desktop=$scratch/cinnamon-root
+archive=$scratch/wnix-cinnamon.tar.zst
+config=$scratch/pacman-cinnamon.conf
+namespace=(unshare --map-auto --map-root-user --mount --propagation private --pid --fork)
+# Build scripts and target hooks must not inherit a host desktop session.
+clean=(env -i PATH=/usr/bin:/bin HOME=/root LC_ALL=C)
+[[ $EUID != 0 && $PWD != *[[:space:]]* ]] || exit 1
+mkdir -p "$scratch/cache"
+mapfile -t packages < <(grep -vE '^([[:space:]]*#|[[:space:]]*$)' tools/cinnamon-packages)
+(( ${#packages[@]} ))
+# Never reuse a modified root or copy a host keyring, machine identity or mirror config.
+if [[ -e $desktop ]]; then
+    "${namespace[@]}" find "$desktop" -xdev -depth -delete
+fi
+mkdir -p "$desktop/etc/pacman.d/hooks"
+# Build a portable desktop initrd below, without autodetect or host-specific presets.
+ln -s /dev/null "$desktop/etc/pacman.d/hooks/90-mkinitcpio-install.hook"
+sed "/^Architecture/a CacheDir = $scratch/cache\nHookDir = $desktop/etc/pacman.d/hooks" \
+    iso/pacman.conf > "$config"
+log=$scratch/cinnamon-pacstrap.log
+echo "Preparing the offline Cinnamon desktop. Package log: $log"
+if ! "${clean[@]}" pacstrap -N -c -G -M -C "$config" -- "$desktop" "${packages[@]}" >"$log" 2>&1; then
+    tail -50 "$log" | cut -c1-240 >&2
+    exit 1
+fi
+unlink "$desktop/etc/pacman.d/hooks/90-mkinitcpio-install.hook"
+# pacman's log contains absolute paths from the build host.
+"${namespace[@]}" find "$desktop/var/log" -type f -delete
+"${namespace[@]}" "${clean[@]}" tools/configure-cinnamon "$desktop"
+"${namespace[@]}" "${clean[@]}" tools/cinnamon-boot "$desktop"
+for path in usr/bin/cinnamon usr/bin/lightdm usr/bin/Xorg usr/bin/sudo boot/vmlinuz-linux boot/wnix-desktop.img; do
+    [[ -s $desktop/$path ]] || { echo "Missing desktop file: $path" >&2; exit 1; }
+done
+# Reserve system account and group names in the live login prompt. Size the
+# ESP from the exact binaries this image will publish.
+python3 - "$desktop" "$scratch/wnix-cinnamon.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+root, output = map(Path, sys.argv[1:])
+reserved = {line.split(':')[0] for name in ('passwd', 'group')
+            for line in (root / 'etc' / name).read_text().splitlines()}
+size = sum((root / 'boot' / name).stat().st_size for name in ('vmlinuz-linux', 'wnix-desktop.img'))
+output.write_text(json.dumps({'reserved': sorted(reserved), 'esp_bytes': size}) + '\n')
+PY
+# Preserve mapped package UIDs, ACLs and file capabilities in the inner archive.
+# The outer live filesystem sees just one ordinary data file.
+"${namespace[@]}" tar --numeric-owner --acls --xattrs --xattrs-include=security.capability \
+    --one-file-system -C "$desktop" -cf - . | zstd -T"${JOBS:-4}" -4 -q -f -o "$archive.new"
+mv -fT "$archive.new" "$archive"
+du -h "$archive"

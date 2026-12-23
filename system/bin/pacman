@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+[ -x /pkg/arch/usr/bin/pacman ] || {
+    echo 'Select pacman in the Wnix installer for an offline /pkg/arch root.' >&2
+    exit 1
+}
+case "${1:-}" in
+    -Q*|-V|--query|--version|--help|-h) ;;
+    *)
+        if [ ! -f /pkg/arch/etc/pacman.d/gnupg/.wnix-ready ]; then
+            echo 'Initializing Arch package signing keys ...'
+            /bin/wnix-enter pacman /bin/bash -ec '
+                pacman-key --init
+                pacman-key --populate archlinux
+                touch /etc/pacman.d/gnupg/.wnix-ready'
+        fi ;;
+esac
+exec /bin/wnix-enter pacman /usr/bin/pacman "$@"

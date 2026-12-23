@@ -1,0 +1,27 @@
+#!/usr/bin/python3
+"""Use the profile's volume label in archiso's embedded EFI bootstrap as well."""
+from pathlib import Path
+import shutil
+import sys
+
+# A private build copy keeps the distribution package intact. Refuse to make
+# a partial change if the template in a future archiso release is different.
+program = Path(shutil.which("mkarchiso")).read_text()
+start = program.index("# Search for the ISO volume\nif search ")
+end = program.index("# Load grub.cfg", start)
+program = program[:start] + """# Match the same ISO label as the live kernel's archisolabel parameter.
+if search --no-floppy --set=archiso_device --label '%ARCHISO_LABEL%' --hint "${ARCHISO_HINT}"; then
+    set ARCHISO_HINT="${archiso_device}"
+else
+    echo "No medium labelled %ARCHISO_LABEL% found."
+    set ARCHISO_HINT=""
+fi
+
+""" + program[end:]
+old = '''grubembedcfg="${grubembedcfg//'%ARCHISO_SEARCH_FILENAME%'/"${search_filename}"}"'''
+new = '''grubembedcfg="${grubembedcfg//'%ARCHISO_LABEL%'/"${iso_label}"}"'''
+marker = 'search_filename="/boot/${iso_uuid}.uuid"'
+if program.count(old) != 1 or program.count(marker) != 1:
+    sys.exit("Unsupported mkarchiso GRUB template")
+program = program.replace(old, new).replace(marker, 'search_filename="/boot/${iso_label}.label"')
+Path(sys.argv[1]).write_text(program)

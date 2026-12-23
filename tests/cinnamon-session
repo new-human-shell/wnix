@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Optional Arch desktop integration test. Run from a non-root account with
+# cinnamon, xorg-server-xvfb, xorg-xauth, xdotool, qt6-base and base-devel.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+(( EUID != 0 ))
+for tool in xvfb-run Xvfb xauth xdotool glib-compile-schemas dbus-run-session cinnamon g++ pkg-config; do
+    command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
+done
+work=$(mktemp -d)
+cleanup() {
+    # The session bus can exit a little before its GVfs and document portals.
+    for _ in {1..40}; do
+        if ! mountpoint -q "$work/runtime/doc" && ! mountpoint -q "$work/runtime/gvfs"; then
+            rm -rf --one-file-system -- "$work"
+            return
+        fi
+        sleep 0.25
+    done
+    echo "A test session mount is still active under $work/runtime" >&2
+    return 1
+}
+trap cleanup EXIT
+mkdir -m700 "$work"/{home,runtime,schemas}
+cp /usr/share/glib-2.0/schemas/*.{xml,override} tools/cinnamon/90_wnix.gschema.override "$work/schemas/"
+glib-compile-schemas --strict "$work/schemas"
+read -ra flags <<< "$(pkg-config --cflags --libs Qt6Widgets)"
+g++ -std=c++17 tests/cinnamon-probe.cpp -o "$work/probe" "${flags[@]}"
+cd "$work"
+
+# No host display, user profile, dconf database or desktop session bus.
+if ! env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
+    GSETTINGS_SCHEMA_DIR="$work/schemas" XDG_CURRENT_DESKTOP=X-Cinnamon \
+    XDG_SESSION_DESKTOP=cinnamon XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 \
+    QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 \
+    xvfb-run -d -w 1 -s '-screen 0 1280x800x24 +extension GLX' \
+    dbus-run-session -- bash -euo pipefail >session.log 2>&1 <<'SESSION'
+cinnamon --x11 --sm-disable --replace >cinnamon.log 2>&1 &
+shellpid=$!
+sleep 4
+/usr/lib/cinnamon-settings-daemon/csd-media-keys >media.log 2>&1 &
+/usr/lib/cinnamon-settings-daemon/csd-clipboard >clipboard.log 2>&1 &
+sleep 3
+kill -0 "$shellpid"
+check_clipboard() {
+    for _ in {1..20}; do
+        sleep 0.2
+        if [[ $(timeout 2 ./probe) == "$1" ]]; then return; fi
+    done
+    echo "Expected a $1 image on the Qt clipboard." >&2
+    exit 1
+}
+xdotool key ctrl+F9
+check_clipboard 1280x800
+xdotool key ctrl+shift+F9
+sleep 1
+xdotool mousemove 130 135 mousedown 1 sleep 0.25 mousemove 430 335 sleep 0.25 mouseup 1
+check_clipboard 300x200
+
+./probe One >one.log 2>&1 &
+sleep 1
+./probe Two >two.log 2>&1 &
+sleep 1
+[[ $(xdotool getactivewindow getwindowname) == Two ]]
+xdotool keydown alt key Tab sleep 0.3 key Escape keyup alt sleep 0.4
+[[ $(xdotool getactivewindow getwindowname) == Two ]]
+xdotool key alt+Tab sleep 0.5
+[[ $(xdotool getactivewindow getwindowname) == One ]]
+if grep 'Escape delivered' one.log two.log; then exit 1; fi
+SESSION
+then
+    tail -n 20 ./*.log >&2
+    exit 1
+fi
+echo 'Cinnamon passed both screenshot shortcuts, Qt clipboard, Alt+Tab and Escape cancellation.'

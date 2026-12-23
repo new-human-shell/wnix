@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Prepare the Cinnamon boot files inside the installer's private staging areas."""
+import re
+import shutil
+import sys
+from pathlib import Path
+
+LABEL = r"(?:PART)?LABEL=[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,62}"
+
+
+def configure(staging, boot):
+    desktop = staging / "pkg/arch"
+    fstab = (staging / "etc/fstab").read_text().splitlines()
+    crypttab = staging / "etc/crypttab"
+    encrypted = crypttab.read_text().splitlines() if crypttab.exists() else []
+    root, target, filesystem, opts, _, _ = fstab[0].split()
+    esp, esp_target, esp_fs, *_ = fstab[1].split()
+    if (target != "/" or filesystem not in ("btrfs", "ext4") or esp_target != "/boot"
+            or esp_fs != "vfat" or not esp.startswith("LABEL=") or not re.fullmatch(LABEL, esp)):
+        raise ValueError("Unrecognized Wnix root or ESP")
+    args = []
+    if root == "/dev/mapper/ix-root":
+        name, source, *_ = encrypted.pop(0).split()
+        if name != "ix-root" or not re.fullmatch(LABEL, source):
+            raise ValueError("Missing encrypted root label")
+        args.append(f"cryptdevice={source}:ix-root")
+    elif not re.fullmatch(LABEL, root):
+        raise ValueError("Missing root label")
+    else:
+        # One portable initramfs serves both layouts. The legacy encrypt hook
+        # would otherwise try the plain root as a LUKS volume on every boot.
+        args.append("disablehooks=encrypt")
+    args.extend([f"root={root}", f"rootfstype={filesystem}", "rw"])
+    if opts != "defaults":
+        if not re.fullmatch(r"defaults,subvol(?:id=5|=[a-zA-Z0-9/_.@+-]+)", opts):
+            raise ValueError("Unexpected Wnix root options")
+        args.append("rootflags=" + opts.split(",", 1)[1])
+    args.extend(["init=/usr/lib/systemd/systemd", "console=tty0", "loglevel=3"])
+    with (desktop / "etc/fstab").open("a") as table:
+        table.write(f"\n{esp} /efi vfat noauto,umask=0077 0 0\n")
+        for line in fstab[2:]:
+            table.write(line + "\n")
+    if encrypted:
+        (desktop / "etc/crypttab").write_text("".join(line + "\n" for line in encrypted))
+    config = boot / "limine.conf"
+    header, separator, recovery = config.read_text().partition("/Wnix\n")
+    if not separator:
+        raise ValueError("No Wnix recovery entry in the staged Limine configuration")
+    shutil.copyfile(desktop / "boot/vmlinuz-linux", boot / "desktop-linux")
+    shutil.copyfile(desktop / "boot/wnix-desktop.img", boot / "desktop-initrd")
+    config.write_text(header + "/Wnix (Cinnamon)\n  protocol: linux\n"
+                      "  path: boot():/EFI/WnixOS/desktop-linux\n"
+                      "  module_path: boot():/EFI/WnixOS/desktop-initrd\n"
+                      f"  cmdline: {' '.join(args)}\n"
+                      "/Wnix (console recovery, root)\n" + recovery)
+
+
+if __name__ == "__main__":
+    configure(*map(Path, sys.argv[1:]))

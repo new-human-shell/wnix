@@ -1,0 +1,56 @@
+#!/bin/sh
+# Gentoo's Automated Weekly Release Key, from openpgp-keys-gentoo-release
+# 20260125. Verify both the release listing and detached archive signature.
+# Primary fingerprint 13EBBDBEDE7A12775DFDB1BABB572E0E2D182910
+set -eu
+# shellcheck disable=SC3040 # ix uses BusyBox ash.
+set -o pipefail
+umask 077
+tools=/lib/wnix-stage3
+keys=/etc/wnix/gentoo-release.gpg
+base=https://distfiles.gentoo.org/releases/amd64/autobuilds
+fail() { echo "Gentoo setup: $*" >&2; exit 1; }
+fetch() { curl --proto '=https' --retry 2 --fail --location --progress-bar "$base/$1" -o "$2"; }
+tool() {
+    command=$1
+    shift
+    "$tools/ld.so" --library-path "$tools" "$tools/$command" "$@"
+}
+[ -x "$tools/ld.so" ] || fail 'select emerge in the Wnix installer for stage3 support.'
+[ ! -e /pkg/gentoo ] && [ ! -L /pkg/gentoo ] || fail 'refusing to replace /pkg/gentoo.'
+echo 'This downloads and verifies Gentoo amd64 OpenRC (about 270 MiB).'
+echo 'Allow at least 4 GiB free for Gentoo and its package tree.'
+printf 'Install under /pkg/gentoo? [y/N] '
+IFS= read -r answer || exit 1
+case "$answer" in Y|y|yes) ;; *) exit 1 ;; esac
+mkdir -p /pkg
+work=$(mktemp -d /pkg/.stage3.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+cd "$work"
+fetch latest-stage3-amd64-openrc.txt listing.asc
+tool gpgv --keyring "$keys" --output listing listing.asc
+archive=$(awk '$1 ~ /^[0-9]+T[0-9]+Z\/stage3-amd64-openrc-[0-9]+T[0-9]+Z[.]tar[.]xz$/ {print $1;exit}' listing)
+[ -n "$archive" ] || fail 'no compatible release in the signed index.'
+fetch "$archive.asc" stage.asc
+fetch "$archive" stage.tar.xz
+tool gpgv --keyring "$keys" stage.asc stage.tar.xz
+mkdir image
+echo 'Extracting the verified system ...'
+tool xz -dc stage.tar.xz | tool tar --numeric-owner --xattrs --exclude='./dev/*' -xpf - -C image
+[ -x image/usr/bin/emerge ] || fail 'stage3 did not supply emerge.'
+# HTTPS sync also works where outbound rsync is blocked. Keep signed snapshots.
+umask 022
+mkdir -p image/var/db/repos/gentoo image/etc/portage/repos.conf
+chown "$(stat -c %u:%g image/var/db/repos)" image/var/db/repos/gentoo
+echo 'GENTOO_MIRRORS="https://distfiles.gentoo.org"' >> image/etc/portage/make.conf
+cat > image/etc/portage/repos.conf/wnix.conf <<'CONF'
+[gentoo]
+location = /var/db/repos/gentoo
+sync-type = webrsync
+sync-webrsync-verify-signature = yes
+sync-openpgp-key-path = /usr/share/openpgp-keys/gentoo-release.asc
+CONF
+mv -nT image /pkg/gentoo
+[ ! -e image ] || fail 'another installation appeared during setup.'
+echo 'Gentoo is ready. Sync the package tree with lord pkg sync.'

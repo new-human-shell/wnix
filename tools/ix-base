@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Assemble the standalone ix target from the same twelve compiled ports.
+# Never clone the Wnix root, which already includes system/bin and system/etc.
+set -euo pipefail
+export LC_ALL=C PYTHONDONTWRITEBYTECODE=1
+top=$(cd "$(dirname "$0")/.." && pwd)
+payload=$(realpath -e "${1:?usage: tools/ix-base PATH_TO_LIVE_PAYLOAD}")
+ix=$top/vendor/ix
+base=$top/vendor/ix-base
+root=$payload/opt/ix-base
+xp=$root/lib/xp
+recipes=$root/src/ix
+port=$recipes/src/sys/xp
+exec 8<"$ix"
+flock -s 8
+mkdir -p "$payload/opt"
+mkdir "$root"
+mapfile -t ports < "$ix/mnt/etc/ix-ports"
+[[ ${#ports[@]} == 12 && ${ports[-1]} == sys/xp ]]
+for name in "${ports[@]}"; do
+    [[ $name =~ ^sys/[a-zA-Z0-9_-]+$ ]]
+    cp -a --reflink=auto "$ix/src/$name/src/root/." "$root/"
+done
+# Reuse the matching seed manifests, then restore the standalone recipes and
+# the corresponding runtime scripts. Only the tracked profile enters the image.
+mkdir -p "$recipes" "$xp"
+cp -a --reflink=auto "$ix/mnt/src/ix/." "$recipes/"
+cp -a "$base/recipes/." "$recipes/"
+install -m755 "$recipes/src/sys/toybox/init" "$root/init"
+install -m755 "$recipes/src/sys/wpa/wifi" "$root/bin/wifi"
+install -m644 "$ix/etc/profile" "$ix/mnt/etc/ix-ports" "$root/etc/"
+cp -a "$base/xp/." "$xp/"
+install -m644 "$port/ix_labels.py" "$xp/libexec/"
+install -m755 "$xp/bin/xp" "$root/bin/xp"
+install -Dm755 "$top/live/ix-install" "$payload/usr/local/bin/ix-install"
+"$xp/libexec/xp-mkcrypt-initrd" "$root" "$root/lib/ix/crypt-initrd"
+"$xp/libexec/xp-deploy" --check-source "$root" --encrypted
+for name in bin/lord bin/wnix-pkg bin/pacman bin/emerge etc/wnix etc/lord.sh; do
+    [[ ! -e $root/$name && ! -L $root/$name ]] || {
+        echo "Unexpected Wnix file in ix base: $name" >&2
+        exit 1
+    }
+done
+for name in init bin/codex bin/wifi bin/bootstrap bin/xp bin/nix; do
+    [[ -x $root/$name || -L $root/$name ]] || { echo "Missing ix program: $name" >&2; exit 1; }
+done

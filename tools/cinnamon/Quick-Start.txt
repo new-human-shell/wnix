@@ -1,0 +1,28 @@
+Wnix    /    Cinnamon
+
+Ctrl + Alt + T          Open a terminal
+Alt + Tab               Switch windows. Esc cancels.
+Ctrl + F9               Copy the whole screen to the clipboard
+Ctrl + Shift + F9       Select an area and copy it to the clipboard
+Ctrl + V                Paste into an app that accepts images
+Super                   Open the applications menu
+
+Join Wi-Fi from the panel’s network menu or run lord wifi.
+Run lord for a short menu. Press Tab there to complete a name.
+
+    lord connect codex      Sign in with a browser on any device
+    lord connect claude     Download and sign in to Claude Code
+    lord packages agent     Browse the offline software catalog
+    lord pkg manager        Show your chosen package manager
+    lord pkg setup          Prepare and check your package environment
+    lord pkg install jq     Install a tool with that manager
+    lord pkg run jq --help  Run a tool from that environment
+
+Cinnamon and its drivers use Arch packages. Use sudo pacman -Syu
+for full desktop updates. Use lord pkg nix install NAME to add a tool
+from pinned Nix packages. Gentoo users can run lord pkg sync to
+prepare their package tree.
+
+The ix base lives under /ix. Both environments share one filesystem.
+Keep /ix mounted while using Cinnamon. Back up your files before
+changing partitions or replacing either environment.

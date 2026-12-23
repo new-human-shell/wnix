@@ -1,19 +1,16 @@
-"""Register ix with UEFI and, when identifiable, the default boot manager."""
+"""Register Wnix with UEFI and, when identifiable, the default boot manager."""
 import fcntl
 import os
 import re
 import stat
 import subprocess
 import sys
-import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from xp_storage import (ESP_TYPE, GUID, InstallError, Partition, block, block_mounts,
-                        ensure_clean_kernel_mount, mounts, probe, properties,
-                        require_inactive, run)
+from xp_storage import ESP_TYPE, InstallError, Partition, probe, properties, run, safe_label
 
-LOADER = "/EFI/ix/ix.efi"
+LOADER = "/EFI/WnixOS/wnix.efi"
 EFIVARS = Path("/sys/firmware/efi/efivars")
 
 
@@ -49,34 +46,33 @@ def default_esp():
 
 
 def register(part, order, entries):
-    def find_ix():
+    def find_wnix():
         return next((key for key, (_, uuid, file) in entries.items()
                      if uuid == part.partuuid and file == LOADER.lower()), None)
 
-    number = find_ix()
+    number = find_wnix()
     if not number:
         disk = properties((part.sys.parent / "uevent").read_text())["DEVNAME"]
         index = (part.sys / "partition").read_text().strip()
         run("efibootmgr", "--quiet", "--create-only", "--disk", "/dev/" + disk,
-            "--part", index, "--label", "ix", "--loader", LOADER.replace("/", "\\"))
+            "--part", index, "--label", "Wnix", "--loader", LOADER.replace("/", "\\"))
         order, _, entries = firmware()
-        number = find_ix()
+        number = find_wnix()
         if not number:
-            raise InstallError("Could not read back the ix firmware entry")
+            raise InstallError("Could not read back the Wnix firmware entry")
     if not entries[number][0]:
         run("efibootmgr", "--quiet", "--bootnum", number, "--active")
     if number not in order:
         if not order and (EFIVARS / "BootOrder-8be4df61-93ca-11d2-aa0d-00e098032b8c").exists():
             raise InstallError("Could not read the existing UEFI boot order")
         run("efibootmgr", "--quiet", "--bootorder", ",".join([*order, number]))
-    print(f"UEFI firmware entry: ix (Boot{number})")
+    print(f"UEFI firmware entry: Wnix (Boot{number})")
 
 
-def grub_entry(uuid):
-    if not re.fullmatch(r"[\da-f]{4}-[\da-f]{4}", uuid, re.I):
-        raise InstallError("Invalid FAT UUID for GRUB")
-    return (f"menuentry 'ix' --id xp-ix {{\n"
-            f"    search --no-floppy --fs-uuid --set=root {uuid}\n"
+def grub_entry(label):
+    safe_label(label)
+    return (f"menuentry 'Wnix' --id xp-wnix {{\n"
+            f"    search --no-floppy --label --set=root {label}\n"
             f"    chainloader {LOADER}\n"
             f"}}\n").encode()
 
@@ -92,18 +88,18 @@ def hook(config):
                      config)
 
 
-def contains_ix(path, config, entry):
+def contains_wnix(path, config, entry):
     if b"\n" + entry in b"\n" + config:
         return True
-    if b"xp-ix" in config or re.search(rb"""(?im)^\s*menuentry\s+['"]?ix['"]?\s""", config):
-        raise InstallError(f"{path} already contains a different ix entry")
+    if b"xp-wnix" in config or re.search(rb"""(?im)^\s*menuentry\s+['"]?Wnix['"]?\s""", config):
+        raise InstallError(f"{path} already contains a different Wnix entry")
     return False
 
 
 def add_custom(directory, entry):
     path = directory / "custom.cfg"
     config = read_config(directory / "grub.cfg")
-    if contains_ix(directory / "grub.cfg", config, entry):
+    if contains_wnix(directory / "grub.cfg", config, entry):
         return
     if not hook(config):
         raise InstallError(f"{directory}/grub.cfg does not source custom.cfg")
@@ -118,7 +114,7 @@ def add_custom(directory, entry):
             raise InstallError(f"Unsafe GRUB configuration at {path}")
         custom.seek(0)
         old = custom.read()
-        if not contains_ix(path, old, entry):
+        if not contains_wnix(path, old, entry):
             addition = (b"\n" if old else b"") + entry
             try:
                 if os.write(fd, addition) != len(addition):
@@ -130,86 +126,21 @@ def add_custom(directory, entry):
     print(f"GRUB entry: {path}")
 
 
-def grub_stub(config):
-    # Debian/Ubuntu and Fedora stubs locate a separate /boot or Linux root.
-    # Parse only a literal UUID and conventional prefix. Never run stub code.
-    lines = [line.strip() for line in config.splitlines() if line.strip() and not line.startswith("#")]
-    if len(lines) == 4 and lines[2] in ("export prefix", "export $prefix"):
-        del lines[2]
-    if len(lines) != 3 or lines[-1] != "configfile $prefix/grub.cfg":
-        return
-    search = re.fullmatch(r"search\.fs_uuid (\S+) (\w+)(?: hd\d+,gpt\d+)?", lines[0])
-    if search:
-        uuid, var = search.groups()
-    else:
-        search = re.fullmatch(r"search (?:--no-floppy )?--fs-uuid --set=(\w+) (\S+)", lines[0])
-        if not search:
-            return
-        var, uuid = search.groups()
-    prefix = re.fullmatch(r"""set prefix=\(\$(\w+)\)['"]?/((?:boot/)?grub2?)['"]?""", lines[1])
-    if GUID.fullmatch(uuid) and prefix and prefix[1] == var:
-        return uuid, prefix[2]
-
-
-@contextmanager
-def offline_boot(device, sysfs, rdev, uuid, relative):
-    # Only remove an empty mount point, even if unmounting fails.
-    root = Path(tempfile.mkdtemp(prefix="xp-grub."))
-    try:
-        directory = root / relative
-        for options in ("ro,noload", "rw"):
-            require_inactive(device, sysfs, rdev)
-            ensure_clean_kernel_mount(device, "ext4")
-            if block(device)[2] != rdev or probe(device).get("UUID") != uuid:
-                raise InstallError("The GRUB filesystem changed")
-            run("mount", "-t", "ext4", "-o", options + ",nodev,nosuid,noexec", device, root)
-            try:
-                if options == "rw":
-                    yield directory
-                elif not hook(read_config(directory / "grub.cfg")):
-                    raise InstallError("The offline GRUB configuration has no custom.cfg hook")
-            finally:
-                run("umount", "--", root)
-    finally:
-        root.rmdir()
-
-
 @contextmanager
 def grub_directory(esp, vendor, current):
     config = vendor / "grub.cfg"
     if config.exists():
         data = read_config(config)
+        if re.search(rb'(?im)^\s*source\s+["\x27]?(?:\(\$root\))?(?:/EFI|\$prefix/\.\.)/WnixOS/grub\.cfg["\x27]?\s*$', data):
+            yield None  # This GRUB loads the entry published next to the Wnix EFI binary.
+            return
         if hook(data):
             yield vendor
             return
-        stub = grub_stub(data.decode(errors="replace"))
-        if not stub:
-            raise InstallError(f"Unrecognized GRUB stub at {config}")
-        uuid, relative = stub
-        paths = run("blkid", "-c", "/dev/null", "-t", f"UUID={uuid}", "-o", "device", capture=True)
-        if len(paths.splitlines()) != 1:
-            raise InstallError("Could not identify a unique GRUB filesystem")
-        device, sysfs, rdev = block(paths.strip())
-        tags = probe(device)
-        if tags.get("UUID") != uuid:
-            raise InstallError("The GRUB filesystem UUID changed")
-        mounted = block_mounts(device, rdev)
-        if mounted:
-            if len(mounted) != 1 or mounted[0].fsroot != "/":
-                raise InstallError("Ambiguous GRUB filesystem mount")
-            root = mounted[0].path
-            directory = root / relative
-            if any(m.path != root and m.path.is_relative_to(root)
-                   and (directory.is_relative_to(m.path) or m.path.is_relative_to(directory))
-                   for m in mounts()):
-                raise InstallError("Overlapping mounts at the GRUB configuration")
-            yield directory
-            return
-        # On live media, inspect an offline ext4 hook before mounting it writable.
-        if tags.get("TYPE") != "ext4":
-            raise InstallError("Mount the GRUB filesystem before registering ix")
-        with offline_boot(device, sysfs, rdev, uuid, relative) as directory:
-            yield directory
+        # Never mount another OS to edit its boot files. The ESP already holds
+        # an independently sourceable entry, including on systems using stubs.
+        print("GRUB uses an external configuration. To add Wnix, source /EFI/WnixOS/grub.cfg on this ESP.")
+        yield None
         return
     # An embedded prefix can refer to the ESP, or the current system's /boot.
     roots = {esp}
@@ -226,23 +157,24 @@ def register_menu(esp, part, order, current, entries):
     default = default_option(order, entries)
     _, uuid, file = entries.get(default, (False, "", ""))
     if not file:
-        print("xp: No identifiable default EFI file. Choose ix in the firmware boot menu.", file=sys.stderr)
+        print("xp: No identifiable default EFI file. Choose Wnix in the firmware boot menu.", file=sys.stderr)
         return
     if uuid != part.partuuid:
-        print("xp: Default boot manager uses a different ESP. Choose ix in the firmware boot menu.",
+        print("xp: Default boot manager uses a different ESP. Choose Wnix in the firmware boot menu.",
               file=sys.stderr)
         return
     if file == LOADER.lower() or file.endswith("/systemd-bootx64.efi"):
-        return  # xp-boot already published the same-ESP loader/entries/ix.conf.
+        return  # xp-boot already published the same-ESP loader/entries/wnix-os.conf.
     if not re.fullmatch(r"/efi/[a-z0-9][a-z0-9_.+-]*/(?:grub|shim)(?:x64)?\.efi", file):
-        print(f"xp: No automatic menu integration for {file}. Choose ix in the firmware boot menu.",
+        print(f"xp: No automatic menu integration for {file}. Choose Wnix in the firmware boot menu.",
               file=sys.stderr)
         return
     vendor = esp / "EFI" / Path(file).parent.name
-    entry = grub_entry(probe(part.path)["UUID"])
+    entry = grub_entry(probe(part.path)["LABEL"])
     try:
         with grub_directory(esp, vendor, current == default) as directory:
-            add_custom(directory, entry)
+            if directory is not None:
+                add_custom(directory, entry)
     except (OSError, InstallError, subprocess.CalledProcessError):
         print("xp: GRUB registration needs attention. Add this to the default GRUB custom.cfg:",
               entry.decode(), sep="\n", file=sys.stderr)

@@ -1,0 +1,99 @@
+#!/bin/sh
+# xp calls this only from the Arch installer, before publishing the staged OS.
+# Read the immutable SquashFS, never the live overlay or a previous installation.
+set -eu
+exec /usr/bin/python3 -I - "$@" <<'PY'
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+media = Path("/run/archiso/airootfs")
+stage, manager = Path(sys.argv[1]), sys.argv[2]
+if not (media / "opt/ix/bin/lord").is_file() or not (stage / "etc/wnix").is_dir():
+    sys.exit("Wnix needs its mounted installer image and staged root to seed packages.")
+if manager == "emerge":
+    # ix has no XZ decoder or OpenPGP tool. Supply only these helper binaries
+    # and their dependencies, with a private dynamic loader until stage3 exists.
+    tools = stage / "lib/wnix-stage3"
+    tools.mkdir()
+    loader = media / "usr/lib/ld-linux-x86-64.so.2"
+    shutil.copy2(loader, tools / "ld.so")
+    for command in ("gpgv", "tar", "xz"):
+        binary = media / "usr/bin" / command
+        shutil.copy2(binary, tools)
+        libs = subprocess.check_output(["/usr/lib/ld-linux-x86-64.so.2", "--list",
+                                        f"/usr/bin/{command}"], text=True)
+        for lib in re.findall(r"^\s+([A-Za-z0-9._+-]+) => /", libs, re.M):
+            path = (media / "usr/lib" / lib).resolve(strict=True)
+            if not path.is_relative_to(media):
+                sys.exit(f"Unexpected library outside the live image: {path}")
+            shutil.copy2(path, tools / lib)
+    sys.exit(0)
+if manager != "pacman":
+    sys.exit("Expected pacman or emerge.")
+
+# Clone just the base package closure and its local database. This avoids a
+# network bootstrap, retains package ownership and excludes the installer,
+# wireless state, live shell, kernels and hardware-specific firmware.
+print("  Preparing an offline Arch environment in /pkg/arch ...", flush=True)
+dest = stage / "pkg/arch"
+dest.mkdir(parents=True)
+db = Path("var/lib/pacman/local")
+def fields(path):
+    return {lines[0]: lines[1:] for block in path.read_text().split("\n\n")
+            if (lines := block.splitlines())}
+
+packages, providers = {}, {}
+for path in (media / db).glob("*/desc"):
+    data = fields(path)
+    name = data["%NAME%"][0]
+    packages[name] = (path.parent, data)
+    for item in data.get("%PROVIDES%", []):
+        providers[item.split("=")[0]] = name
+pending = ["base", "ca-certificates", "ca-certificates-utils", "ca-certificates-mozilla"]
+seen = set()
+paths = {db / "ALPM_DB_VERSION", Path("etc/ld.so.cache")}
+while pending:
+    package = pending.pop()
+    if package in seen:
+        continue
+    seen.add(package)
+    folder, data = packages[package]
+    paths.update(path.relative_to(media) for path in folder.iterdir())
+    paths.update(Path(item) for item in fields(folder / "files").get("%FILES%", []))
+    for dep in data.get("%DEPENDS%", []):
+        dep = re.split("[<=>]", dep)[0]
+        pending.append(dep if dep in packages else providers[dep])
+
+paths.update(path.relative_to(media)
+             for path in (media / "etc/ca-certificates/extracted").rglob("*"))
+paths.discard(Path("etc/machine-id"))
+files = []
+for path in sorted(paths):
+    if path.is_absolute() or ".." in path.parts:
+        sys.exit("Invalid package metadata in the installer image.")
+    if (media / path).exists() or (media / path).is_symlink():
+        files.append(str(path))
+# --no-recursion is essential here. Directory entries must not drag in
+# unrelated files and symlinks must remain symlinks.
+with subprocess.Popen(["tar", "-C", media, "--no-recursion", "-cf", "-", "--null", "-T", "-"],
+                      stdin=subprocess.PIPE, stdout=subprocess.PIPE) as writer:
+    reader = subprocess.Popen(["tar", "-C", dest, "--numeric-owner", "-xpf", "-"],
+                              stdin=writer.stdout)
+    writer.stdout.close()
+    writer.stdin.write(("\0".join(files) + "\0").encode())
+    writer.stdin.close()
+    if writer.wait() or reader.wait():
+        sys.exit("Could not copy the Arch package files.")
+for name in ("shadow", "gshadow", "crypttab", "fstab"):
+    shutil.copy2(media / "usr/share/factory/etc" / name, dest / "etc" / name)
+for name in ("var/cache/pacman/pkg", "var/log", "var/lib/pacman/sync", "etc/pacman.d/hooks"):
+    (dest / name).mkdir(parents=True, exist_ok=True)
+(dest / "etc/pacman.d/mirrorlist").write_text(
+    "Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch\n")
+for name in ("usr/bin/pacman", "usr/bin/pacman-key", "usr/share/pacman/keyrings/archlinux.gpg"):
+    if not (dest / name).is_file():
+        sys.exit(f"Missing {name} in the Arch environment")
+PY

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Check argument boundaries and manager selection without changing any package root.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/etc/wnix" "$tmp/bin" "$tmp/pkg/nix"
+cp etc/wnix/nixpkgs.rev "$tmp/etc/wnix/"
+sed -e "s|/etc/wnix/|$tmp/etc/wnix/|g" -e "s|/pkg/|$tmp/pkg/|g" \
+    -e "s|/bin/wnix-|$tmp/bin/wnix-|g" -e "s|/bin/pacman|$tmp/bin/pacman|g" \
+    -e "s|/bin/emerge|$tmp/bin/emerge|g" bin/wnix-pkg >"$tmp/pkg-command"
+for cmd in nix pacman emerge wnix-enter wnix-stage3; do
+    cat >"$tmp/bin/$cmd" <<'CMD'
+#!/bin/sh
+printf '%s' "${0##*/}"
+printf ' <%s>' "$@"
+printf '\n'
+CMD
+    chmod +x "$tmp/bin/$cmd"
+done
+pkg() { PATH="$tmp/bin:$PATH" /bin/sh "$tmp/pkg-command" "$@"; }
+choice() { printf 'desktop=tty\nmanager=%s\n' "$1" >"$tmp/etc/wnix/preferences"; }
+deny() { if pkg "$@" >/dev/null 2>&1; then echo "Accepted unexpected action: $*" >&2; exit 1; fi; }
+[[ $(pkg manager) = nix ]]
+[[ $(pkg setup) = "nix <--version>" ]]
+[[ $(pkg install jq) = *"github:NixOS/nixpkgs/$(pkg pin)#jq>" ]]
+choice pacman
+[[ $(pkg manager) = pacman ]]
+[[ $(pkg install jq) = 'pacman <-Syu> <--needed> <--> <jq>' ]]
+[[ $(pkg run jq --arg k 'two words') = 'wnix-enter <pacman> <jq> <--arg> <k> <two words>' ]]
+[[ $(pkg install 'nixpkgs#jq') = *'github:NixOS/nixpkgs/'*'#jq>' ]]
+[[ $(pkg nix install jq) = *'github:NixOS/nixpkgs/'*'#jq>' ]]
+choice emerge
+[[ $(pkg setup) = 'emerge <--version>' ]]
+[[ $(pkg install app-misc/jq) = $'emerge <--sync>\nemerge <--ask> <app-misc/jq>' ]]
+for value in nix pacman emerge; do
+    choice "$value"
+    for name in --help '/etc' '../foo' '' 'other;echo bad' 'package with spaces'; do
+        deny install "$name"
+    done
+    deny run
+    deny install
+    deny install a b
+done
+choice unexpected
+deny setup
+# Check the embedded installer helper without running its live-image operations.
+python3 -I - <<'PY'
+from pathlib import Path
+text = Path('bin/wnix-seed').read_text()
+compile(text.split("<<'PY'\n", 1)[1].rsplit('\nPY', 1)[0], 'wnix-seed', 'exec')
+PY
+echo 'Package manager checks passed'

@@ -1,0 +1,28 @@
+[org.cinnamon]
+favorite-apps=['firefox.desktop', 'nemo.desktop', 'org.gnome.Terminal.desktop', 'org.x.editor.desktop', 'wnix-guide.desktop', 'cinnamon-settings.desktop']
+alttab-switcher-style='icons+thumbnails'
+alttab-switcher-delay=50
+
+[org.cinnamon.desktop.keybindings.wm]
+switch-windows=['<Alt>Tab']
+switch-windows-backward=['<Shift><Alt>Tab']
+
+[org.cinnamon.desktop.keybindings.media-keys]
+screenshot-clip=['<Control>F9', '<Control>Print']
+area-screenshot-clip=['<Control><Shift>F9', '<Control><Shift>Print']
+terminal=['<Primary><Alt>t']
+
+[org.cinnamon.desktop.default-applications.terminal]
+exec='gnome-terminal'
+exec-arg='--'
+
+[org.cinnamon.desktop.interface]
+icon-theme='Papirus-Dark'
+gtk-theme='Adwaita-dark'
+
+[org.gnome.desktop.interface]
+color-scheme='prefer-dark'
+
+[org.cinnamon.desktop.background]
+picture-uri='file:///usr/share/backgrounds/gnome/blobs-d.svg'
+picture-options='zoom'
