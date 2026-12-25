@@ -56,6 +56,7 @@ in
   imports = [ (modulesPath + "/installer/cd-dvd/iso-image.nix") ];
 
   image.baseName = lib.mkForce "wnix";
+  system.nixos.label = "live";
   system.nixos.variantName = "Double Unix live installer";
   isoImage = {
     volumeID = "WNIX_LIVE";
@@ -81,7 +82,21 @@ in
   boot.loader.timeout = lib.mkForce 5;
   boot.kernelParams = [ "quiet" "systemd.show_status=auto" ];
   console.font = "LatGrkCyr-8x16";
-  environment.systemPackages = [ installer ];
+
+  # Just try runs entirely from the USB. Let the user start the very same
+  # configurator from the desktop. These privileges never reach the target.
+  security.sudo.wheelNeedsPassword = false;
+  environment.systemPackages = [
+    installer
+    (pkgs.makeDesktopItem {
+      name = "wnix-install";
+      desktopName = "Install wnix";
+      comment = "Install Double Unix from this live USB";
+      icon = "drive-harddisk";
+      exec = "${pkgs.foot}/bin/foot --title=wnix /run/wrappers/bin/sudo ${installer}/bin/wnix-install";
+      categories = [ "System" ];
+    })
+  ];
   systemd.services = {
     "getty@tty1".enable = false;
     "serial-getty@ttyS0".enable = false;
