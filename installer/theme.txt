@@ -1,0 +1,56 @@
+title-text: ""
+desktop-color: "#141721"
+terminal-font: "Wnix Bold 18"
+
++ label {
+  left = 10%
+  top = 10%
+  width = 84%
+  height = 64
+  text = "wnix"
+  font = "Wnix Bold 48"
+  color = "#94e2cb"
+}
++ label {
+  left = 10%
+  top = 23%
+  width = 84%
+  height = 26
+  text = "Double Unix    /    unix -> nix -> ix"
+  font = "Wnix Bold 18"
+  color = "#dae2f3"
+}
++ boot_menu {
+  left = 10%
+  top = 34%
+  width = 84%
+  height = 44%
+  item_font = "Wnix Bold 18"
+  item_color = "#acb5ce"
+  selected_item_color = "#94e2cb"
+  item_height = 24
+  item_spacing = 6
+  icon_width = 0
+  icon_height = 0
+  item_icon_space = 0
+  scrollbar = false
+}
++ label {
+  left = 10%
+  top = 82%
+  width = 84%
+  height = 24
+  text = "Coming soon: ιχ    /    The second coming of unix"
+  font = "Wnix Bold 18"
+  color = "#f6ce91"
+}
++ label {
+  id = "__timeout__"
+  left = 10%
+  top = 89%
+  width = 84%
+  height = 24
+  text = "Starting wnix in %d seconds"
+  font = "Wnix Bold 18"
+  color = "#acb5ce"
+}

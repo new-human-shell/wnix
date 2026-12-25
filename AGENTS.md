@@ -14,3 +14,12 @@ Preserve the upstream Omarchy tree under omarchy/ as optional source.
 The installed roadmap is system/etc/wnix/TODO.md and is visible with
 `lord todo`. Update the installer, roadmap, tests and README together
 when a saved preference becomes runnable.
+
+## Dictation
+
+Keep Voxtype and the English Whisper model offline in Cinnamon only. Use
+the physical Right Alt key for hold-to-dictate and preserve Compose taps.
+Let X11 handle the key without input group membership. Keep pins in
+tools/cinnamon/talk.env and user defaults in tools/cinnamon/voxtype.toml.
+Run make test and CINNAMON=1 make smoke. For Jason's NixOS desktop, sync
+the same sources with make update-talk in notarealdeveloper/nix.

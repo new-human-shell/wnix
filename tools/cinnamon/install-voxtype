@@ -21,12 +21,10 @@ stage() {
     install -Dm"$mode" "$file" "$root/usr/local/$dest"
 }
 
-version=1.1.1
+. tools/cinnamon/talk.env
 release="https://github.com/peteonrails/voxtype/releases/download/v$version/voxtype-$version-linux-x86_64"
-stage cc051aac0870e21d7378edbcde3ceff10238af12a11650ab897d0ad9195225af \
-    "$release-baseline" lib/voxtype/voxtype-baseline 755
-stage 3462262980e5a75391ffdeb7d3b63f9f638d6261df042f04f9119dfb7aab7770 \
-    "$release-avx2" lib/voxtype/voxtype-avx2 755
+stage "$baseline" "$release-baseline" lib/voxtype/voxtype-baseline 755
+stage "$avx2" "$release-avx2" lib/voxtype/voxtype-avx2 755
 install -Dm755 /dev/stdin "$root/usr/local/bin/voxtype" <<'LAUNCH'
 #!/bin/sh
 # Ask glibc about the installed computer. The faster Haswell build needs all of v3.
@@ -36,8 +34,7 @@ case $(LC_ALL=C /usr/lib/ld-linux-x86-64.so.2 --help) in
 esac
 LAUNCH
 
-read -r digest url < tools/cinnamon/whisper-model
-stage "$digest" "$url" "share/wnix/${url##*/}"
+stage "$model_sha256" "$model_url" "share/wnix/${model_url##*/}"
 
 licenses=share/licenses/voxtype
 stage 31123c45b4ff9cb5fd9e01083350fea6ccaf14969013fd48e4c95fdf89e6eb4b \

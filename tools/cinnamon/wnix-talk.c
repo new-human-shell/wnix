@@ -48,7 +48,11 @@ static void handle_press(unsigned int mods)
     struct pollfd socket = { .fd = ConnectionNumber(display), .events = POLLIN };
     int recording = 0;
     for (;;) {
-        if (!recording && !XPending(display) && poll(&socket, 1, hold_ms) == 0) {
+        if (!recording && !XPending(display)) {
+            // X11 may wake poll for a reply that carries no keyboard event.
+            int ready = poll(&socket, 1, hold_ms);
+            if (ready != 0)
+                continue;
             XAllowEvents(display, AsyncKeyboard, CurrentTime);
             XFlush(display);
             if (system("voxtype record start") != 0)
@@ -61,7 +65,7 @@ static void handle_press(unsigned int mods)
             if (!recording)
                 tap(mods);
             else if (system("voxtype record stop") != 0)
-                perror("voxtype record stop");
+                fputs("Could not stop dictation\n", stderr);
             return;
         }
         if (!recording && (event.type == KeyPress || event.type == KeyRelease)) {

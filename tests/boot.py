@@ -188,6 +188,12 @@ def verify(vm, ports):
                       "test -d /pkg/arch/home/desktoptest && test -d /pkg/nix && "
                       "test -L /pkg/arch/etc/systemd/system/display-manager.service && "
                       "! grep -i uuid /pkg/arch/etc/fstab")
+            check(vm, "test -x /pkg/arch/usr/local/bin/voxtype && test -x /pkg/arch/usr/local/bin/wnix-talk && "
+                      "test -L /pkg/arch/etc/systemd/user/graphical-session.target.wants/voxtype.service && "
+                      "test -s /pkg/arch/home/desktoptest/.config/voxtype/config.toml && "
+                      "test -L /pkg/arch/home/desktoptest/.local/share/voxtype/models/ggml-base.en.bin && "
+                      "test -s /pkg/arch/usr/local/share/wnix/ggml-base.en.bin")
+            print("Verified Cinnamon dictation, user settings and offline model", flush=True)
         desktop = "cinnamon" if cinnamon else "tty"
         check(vm, f"grep -x desktop={desktop} /etc/wnix/preferences && "
               f"grep -x manager={manager} /etc/wnix/preferences")

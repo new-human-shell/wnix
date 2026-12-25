@@ -13,6 +13,10 @@ pause_media = true
 [whisper]
 model = "base.en"
 language = "en"
+context_window_optimization = true
+
+[osd]
+enabled = false
 
 [vad]
 enabled = true

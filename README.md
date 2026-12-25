@@ -121,6 +121,29 @@ in the panel to connect to Wi-Fi. Press Ctrl+F9 to copy the whole screen
 or Ctrl+Shift+F9 to select an area, then paste with Ctrl+V. Use Alt+Tab
 to switch windows and Escape to cancel the switch.
 
+### Dictate with Right Alt
+
+Focus a text field. Hold **Right Alt** for about a third of a second, wait
+for the recording notification, speak in English, then release to type.
+Keep the field focused until the text appears. Use Left Alt for shortcuts.
+Select a microphone in Sound Settings. Each recording stops after 60 seconds.
+
+[Voxtype](omarchy/manual/15-text-extraction-dictation.md) uses Whisper
+`base.en` locally. The desktop includes the program and model for offline
+use. Check `voxtype status`, or run `voxtype record toggle` twice to
+start and stop from the terminal. Edit `~/.config/voxtype/config.toml`
+and run `systemctl --user restart voxtype` to change settings.
+To turn dictation off, run `systemctl --user mask --now voxtype.service`.
+To restore it, run `systemctl --user unmask voxtype.service` followed by
+`systemctl --user start voxtype.service`.
+
+The [Right Alt handler](tools/cinnamon/wnix-talk.c) uses X11. A tap still
+passes through to the active keyboard layout. The [model and CPU builds](tools/cinnamon/talk.env)
+are pinned by SHA-256. Update the pins and [defaults](tools/cinnamon/voxtype.toml)
+before `make iso` to change what new installations receive.
+
+### Desktop packages
+
 Press Ctrl+Alt+T to open a terminal and run `lord pkg manager`
 to check your selected manager. `lord pkg install NAME` uses that choice.
 The desktop itself is an Arch system stored in `/pkg/arch` on the underlying

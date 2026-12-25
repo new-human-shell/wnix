@@ -15,7 +15,7 @@ test:
 	python3 -B -m unittest discover -s vendor/xp/tests
 	grub-script-check iso/grub/grub.cfg
 	@for file in tools/build tools/build-cinnamon tools/cinnamon-boot tools/configure-cinnamon tools/ix-base \
-	    tools/cinnamon/desktop-pkg tools/cinnamon/ix-command live/cinnamon-user; do bash -n "$$file" || exit 1; done
+	    tools/cinnamon/desktop-pkg tools/cinnamon/ix-command tools/cinnamon/install-voxtype tools/cinnamon/install-talk live/cinnamon-user; do bash -n "$$file" || exit 1; done
 	@for file in system/bin/*; do sh -n "$$file" || exit 1; done
 	@for file in system/tests/catalog system/tests/*.test; do [ ! -x "$$file" ] || "$$file" || exit 1; done
 

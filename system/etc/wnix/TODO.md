@@ -6,6 +6,11 @@ Start in the menu, or press Ctrl+Alt+T to open a terminal. Ctrl+F9 copies
 the full screen. Ctrl+Shift+F9 copies a selected region. Paste with Ctrl+V.
 For Wi-Fi, use the Cinnamon network menu or run lord wifi.
 
+To dictate in Cinnamon, focus a text field, hold Right Alt until recording
+starts, speak in English and release to type. Voxtype runs locally. Check
+it with voxtype status. Edit ~/.config/voxtype/config.toml and run
+systemctl --user restart voxtype to change settings.
+
 Cinnamon uses the Arch environment as its desktop root. The underlying ix
 base is mounted on /ix. Update the desktop with sudo pacman -Syu.
 Console-only installations and console recovery run as root after disk

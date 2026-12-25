@@ -1,11 +1,16 @@
 Wnix    /    Cinnamon
 
+Hold Right Alt          Dictate in English. Release to type at the cursor.
 Ctrl + Alt + T          Open a terminal
 Alt + Tab               Switch windows. Esc cancels.
 Ctrl + F9               Copy the whole screen to the clipboard
 Ctrl + Shift + F9       Select an area and copy it to the clipboard
 Ctrl + V                Paste into an app that accepts images
 Super                   Open the applications menu
+
+Click in a text field, hold Right Alt until recording starts, then speak.
+Voxtype works offline for up to a minute at a time. Choose your microphone
+in Sound Settings. Run voxtype status to check the recorder.
 
 Join Wi-Fi from the panel’s network menu or run lord wifi.
 Run lord for a short menu. Press Tab there to complete a name.

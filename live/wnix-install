@@ -326,6 +326,7 @@ def configure():
     heading("3 / 3   Storage")
     if account:
         print(f"  Cinnamon login: {account[0]}. Default package manager: {manager}.")
+        print("  Hold Right Alt in Cinnamon to dictate offline. Release to type.")
         print("  The desktop uses Arch packages. Allow at least 8 GiB for the root partition.")
     else:
         print(f"  Starts in the console. Default manager: {manager}.")
