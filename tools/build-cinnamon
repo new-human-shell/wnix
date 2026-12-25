@@ -32,6 +32,8 @@ fi
 unlink "$desktop/etc/pacman.d/hooks/90-mkinitcpio-install.hook"
 # pacman's log contains absolute paths from the build host.
 "${namespace[@]}" find "$desktop/var/log" -type f -delete
+tools/cinnamon/install-voxtype "$desktop"
+tools/cinnamon/install-talk "$desktop"
 "${namespace[@]}" "${clean[@]}" tools/configure-cinnamon "$desktop"
 "${namespace[@]}" "${clean[@]}" tools/cinnamon-boot "$desktop"
 for path in usr/bin/cinnamon usr/bin/lightdm usr/bin/Xorg usr/bin/sudo boot/vmlinuz-linux boot/wnix-desktop.img; do

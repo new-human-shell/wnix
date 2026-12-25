@@ -78,6 +78,8 @@ if [ -n "${BASH_VERSION:-}" ] && [ -r /ix/etc/lord.sh ]; then . /ix/etc/lord.sh;
 PROFILE
 # Build user-independent caches. New machines start with distinct identities.
 mount --rbind /dev "$root/dev"
+chroot "$root" /usr/local/bin/voxtype --version
+chroot "$root" /usr/bin/which xdotool xclip notify-send
 chroot "$root" /usr/bin/locale-gen
 chroot "$root" /usr/bin/visudo -c
 chroot "$root" /usr/bin/glib-compile-schemas --strict /usr/share/glib-2.0/schemas/

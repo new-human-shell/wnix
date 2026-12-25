@@ -40,6 +40,9 @@ intel-media-driver
 gnome-terminal
 gnome-screenshot
 xclip
+xdotool
+which
+libnotify
 xdg-user-dirs
 xdg-utils
 xdg-desktop-portal-xapp

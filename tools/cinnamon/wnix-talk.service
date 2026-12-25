@@ -1,0 +1,10 @@
+[Unit]
+Description=Hold Right Alt to dictate in X11
+PartOf=voxtype.service
+After=voxtype.service
+ConditionEnvironment=XDG_SESSION_TYPE=x11
+
+[Service]
+ExecStart=/usr/local/bin/wnix-talk
+Restart=on-failure
+RestartSec=3

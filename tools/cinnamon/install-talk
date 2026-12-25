@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Install only into the staged Cinnamon root. Use its X11 headers and libraries.
+set -euo pipefail
+cd "$(dirname "$0")"
+root=$(realpath -e -- "$1")
+[[ $root != / && -x $root/usr/bin/cinnamon && -x $root/usr/local/bin/voxtype ]]
+units=$root/etc/systemd/user
+cc -O2 -Wall -Wextra --sysroot="$root" -I"$root/usr/include" -L"$root/usr/lib" \
+    -Wl,-rpath-link,"$root/usr/lib" wnix-talk.c \
+    -lX11 -lXtst -o "$root/usr/local/bin/wnix-talk"
+install -Dm644 voxtype.toml "$root/etc/skel/.config/voxtype/config.toml"
+models=$root/etc/skel/.local/share/voxtype/models
+install -d "$models" "$units/graphical-session.target.wants"
+ln -sfn /usr/local/share/wnix/ggml-base.en.bin "$models/ggml-base.en.bin"
+install -m644 voxtype.service wnix-talk.service "$units/"
+ln -sfn ../voxtype.service "$units/graphical-session.target.wants/voxtype.service"

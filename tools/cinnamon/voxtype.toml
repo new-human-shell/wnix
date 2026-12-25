@@ -1,0 +1,36 @@
+# Omarchy's local English dictation, with Cinnamon handling the key through X11.
+state_file = "auto"
+
+[hotkey]
+enabled = false
+
+[audio]
+device = "default"
+sample_rate = 16000
+max_duration_secs = 60
+pause_media = true
+
+[whisper]
+model = "base.en"
+language = "en"
+
+[vad]
+enabled = true
+backend = "energy"
+
+# Voxtype's native X11 output is clipboard-only. Type from stdin, stripping
+# control characters so speech can't press Enter. On error, keep the clipboard
+# fallback. A successful command emits nothing and leaves the clipboard alone.
+[output]
+mode = "clipboard"
+fallback_to_clipboard = true
+
+[output.post_process]
+command = "tr '[:cntrl:]' ' ' | xdotool type --clearmodifiers --delay 1 --file -"
+fallback_on_empty = false
+timeout_ms = 30000
+
+[output.notification]
+on_recording_start = true
+on_recording_stop = true
+on_transcription = false

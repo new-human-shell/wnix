@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Download as the builder. The installed desktop needs no network or model setup.
+set -euo pipefail
+root=$(realpath -e -- "$1")
+[[ $root != / && -x $root/usr/bin/cinnamon && ! $root -ef / ]]
+cd "$(dirname "$0")/../.."
+mkdir -p build/cache/voxtype
+
+# Check cached downloads too. Name them by digest so a new pin gets a fresh file.
+stage() {
+    local sha=$1 url=$2 dest=$3 mode=${4:-644} file=build/cache/voxtype/$1
+    if [[ ! -f $file ]]; then
+        curl -fsSL --retry 3 "$url" -o "$file.part"
+        mv -fT "$file.part" "$file"
+    fi
+    if [[ $(sha256sum "$file" | cut -d' ' -f1) != "$sha" ]]; then
+        echo "Checksum mismatch for $url" >&2
+        rm -f "$file"
+        exit 1
+    fi
+    install -Dm"$mode" "$file" "$root/usr/local/$dest"
+}
+
+version=1.1.1
+release="https://github.com/peteonrails/voxtype/releases/download/v$version/voxtype-$version-linux-x86_64"
+stage cc051aac0870e21d7378edbcde3ceff10238af12a11650ab897d0ad9195225af \
+    "$release-baseline" lib/voxtype/voxtype-baseline 755
+stage 3462262980e5a75391ffdeb7d3b63f9f638d6261df042f04f9119dfb7aab7770 \
+    "$release-avx2" lib/voxtype/voxtype-avx2 755
+install -Dm755 /dev/stdin "$root/usr/local/bin/voxtype" <<'LAUNCH'
+#!/bin/sh
+# Ask glibc about the installed computer. The faster Haswell build needs all of v3.
+case $(LC_ALL=C /usr/lib/ld-linux-x86-64.so.2 --help) in
+    *'x86-64-v3 (supported'*) exec /usr/local/lib/voxtype/voxtype-avx2 "$@" ;;
+    *) exec /usr/local/lib/voxtype/voxtype-baseline "$@" ;;
+esac
+LAUNCH
+
+read -r digest url < tools/cinnamon/whisper-model
+stage "$digest" "$url" "share/wnix/${url##*/}"
+
+licenses=share/licenses/voxtype
+stage 31123c45b4ff9cb5fd9e01083350fea6ccaf14969013fd48e4c95fdf89e6eb4b \
+    "https://raw.githubusercontent.com/peteonrails/voxtype/v$version/LICENSE" "$licenses/LICENSE"
+stage b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d \
+    https://raw.githubusercontent.com/openai/whisper/v20250625/LICENSE "$licenses/LICENSE-whisper"
+stage e562a2ddfaf8280537795ac5ecd34e3012b6582a147ef69ba6a6a5c08c84757d \
+    https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.8.3/LICENSE "$licenses/LICENSE-whisper.cpp"
