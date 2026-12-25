@@ -30,13 +30,16 @@ done
 
 (( ${#files[@]} )) || exit 0
 
-LC_ALL=C pacman -Qo "${files[@]}" 2>/dev/null | while IFS= read -r line; do
-  [[ $line =~ ^(.*)\ is\ owned\ by\ [^\ ]+\ ([^\ ]+)$ ]] || continue
-  file="${BASH_REMATCH[1]}"
-  version="${BASH_REMATCH[2]#*:}"
-  version="${version%-*}"
-  id="${file_ids[$file]}"
+# A launcher symlink resolves to the active generation's Nix store path.
+while IFS= read -r file; do
+  path=$(readlink -f "$file") || continue
+  [[ $path == /nix/store/* ]] || continue
+  store=${path#/nix/store/}
+  store=${store%%/*}
+  [[ $store =~ -([0-9][0-9a-zA-Z.+_-]*)$ ]] || continue
+  version=${BASH_REMATCH[1]}
+  id=${file_ids[$file]}
   [[ -n ${seen_ids[$id]-} ]] && continue
   seen_ids[$id]=1
   printf '%s\t%s\n' "$id" "$version"
-done
+done < <(printf '%s\n' "${files[@]}")
