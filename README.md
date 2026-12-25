@@ -44,10 +44,8 @@ a smaller image containing just Wnix console and the independent ix installer.
 1. Boot the image in a VM or write it to a spare **whole USB device** after
    checking its model and size. Writing the image erases that USB device.
    In the firmware boot menu choose the UEFI USB device. In GRUB choose
-   **Install Wnix**. At `Self-test requested, please wait...`, Wnix reads
-   the entire live filesystem from USB to verify its checksum. This can
-   take several minutes. The next prompt is `Desktop [1]`.
-   If the display goes blank after GRUB, reboot and choose **Install Wnix
+   **Live USB and installer**.
+   If the display goes blank after GRUB, reboot and choose **Live USB
    (basic graphics)** to keep the firmware display mode with `nomodeset`.
    This choice only affects the live installer.
 2. Choose a system. **Wnix Cinnamon** gives you a graphical desktop.
@@ -56,7 +54,7 @@ a smaller image containing just Wnix console and the independent ix installer.
    This password is separate from your disk passphrase. **Wnix console**
    skips the login setup. **ix base system** opens its own installer and
    writes only the standalone ix system. All three can install offline.
-   At Wnix menus, use `wifi` to connect, `shell` for Bash or `q` to cancel.
+   At Wnix menus, use `wifi` to connect, `codex` or `claude` to sign in, `shell` for Bash or `q` to cancel.
    Wi-Fi credentials stay in the live session.
 3. For Wnix, select **Existing partition** to keep the other operating systems.
    The ix installer opens the partition picker directly. Select an empty
@@ -111,7 +109,7 @@ The installer copies its live filesystem to RAM and closes the temporary
 ```grub
 menuentry 'Wnix installer' {
     search --no-floppy --label --set=root EFI
-    linux /EFI/WnixInstaller/vmlinuz-linux cryptdevice=PARTLABEL=Desktop:wnix_iso img_dev=/dev/mapper/wnix_iso img_loop=/wnix.iso archisobasedir=arch copytoram=y checksum=y systemd.firstboot=no systemd.wants=xp-live@tty1.service loglevel=4 console=tty1
+    linux /EFI/WnixInstaller/vmlinuz-linux cryptdevice=PARTLABEL=Desktop:wnix_iso img_dev=/dev/mapper/wnix_iso img_loop=/wnix.iso archisobasedir=arch copytoram=y cow_spacesize=50% systemd.firstboot=no systemd.wants=xp-live@tty1.service loglevel=4 console=tty1
     initrd /EFI/WnixInstaller/initramfs-linux.img
 }
 ```

@@ -9,6 +9,9 @@ Type=simple
 Environment=XP_SOURCE=/opt/ix
 Environment=XP_CRYPT_INITRD=/opt/ix/lib/ix/crypt-initrd
 Environment=TERM=linux
+Environment=HOME=/root
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/opt/ix/bin
+WorkingDirectory=/root
 ExecStart=/usr/local/bin/wnix-install
 StandardInput=tty-force
 StandardOutput=tty

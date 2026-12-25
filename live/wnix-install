@@ -31,10 +31,11 @@ def heading(text):
 
 
 def choose(label, options, default=None):
-    for index, (_, text) in enumerate(options, 1):
-        print(f"    {index}   {text}")
     suffix = f" [{default}]" if default else " (Enter cancels)"
     while True:
+        for index, (_, text) in enumerate(options, 1):
+            print(f"    {index}   {text}")
+        print("\n  Live USB     wifi    codex    claude    shell    q to cancel")
         answer = input(f"\n  {label}{suffix}: ").strip()
         if answer == "shell":
             subprocess.run(["/bin/bash", "--noprofile", "--norc", "-i"])
@@ -43,6 +44,9 @@ def choose(label, options, default=None):
             print("  This connects the live system only. Run lord wifi after installation.")
             subprocess.run(["nmtui-connect"])
             continue
+        if answer in ("codex", "claude"):
+            subprocess.run(["lord", "connect", answer])
+            continue
         if answer == "q":
             return None
         if not answer:
@@ -50,7 +54,7 @@ def choose(label, options, default=None):
         for index, (value, _) in enumerate(options, 1):
             if answer == str(index):
                 return value
-        print("  Enter a listed number, wifi, shell or q.")
+        print("  Enter a listed number, wifi, codex, claude, shell or q.")
 
 
 @dataclass(frozen=True)
@@ -292,8 +296,7 @@ def existing(account=None):
 def configure():
     heading("~ @   Wnix     /     Installer")
     print("  Omarchy fork  /  ix base  /  x86-64 UEFI")
-    print("  Enter accepts [defaults]. Type wifi, shell or q at a numbered prompt.")
-    print("  Wi-Fi is optional. Connection details stay on the live system.")
+    print("  Type a command to use the USB or choose a number to install.")
     print("  A console install has root access without a login prompt.")
     heading("1 / 3   Choose your system")
     options = [("tty", "Wnix console     Wi-Fi, agents and your choice of package manager")]
