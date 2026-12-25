@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Compare the real upstream x86 command with the wnix Nix package set."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--build", action="store_true", help="realize every package and check the installed payloads")
+options = parser.parse_args()
+os.chdir(Path(__file__).resolve().parents[2])
+expected = subprocess.check_output(
+    ["bash", "omarchy/bin/omarchy-pkg-defaults", "x86"],
+    env={**os.environ, "OMARCHY_PATH": str(Path("omarchy").resolve())},
+    text=True,
+).splitlines()
+expression = """
+let
+  pkgs = import (import ./nix/source.nix) { system = "x86_64-linux"; config.allowUnfree = true; };
+  set = import ./nix/packages.nix { inherit pkgs; };
+in
+"""
+data = json.loads(subprocess.check_output([
+    "nix-instantiate", "--eval", "--strict", "--json", "-E",
+    expression + """
+    {
+      inherit (set) defaults missing replaced;
+      byName = builtins.mapAttrs (_: p: p.outPath) set.byName;
+      notesApp = pkgs.folio.outPath;
+      nvim = pkgs.neovim.outPath;
+      qt = pkgs.qt6.qtbase.outPath;
+    }
+    """,
+]))
+packages = data["byName"]
+assert data["defaults"] == expected, "package list order diverges from omarchy-pkg-defaults"
+assert not data["missing"], data["missing"]
+assert set(data["replaced"]) <= set(expected), data["replaced"]
+assert set(packages).isdisjoint(data["replaced"])
+assert set(expected) == set(data["replaced"]) | (set(packages) & set(expected))
+assert packages["folio"] != data["notesApp"]
+assert packages["nvim"] == data["nvim"] and packages["qt6-base"] == data["qt"]
+assert "yay" not in packages and "pacman" not in packages
+print(f"{len(expected)} upstream defaults, {len(set(packages) & set(expected))} mapped, "
+      f"{len(data['replaced'])} system replacements, {len(data['missing'])} missing", flush=True)
+if options.build:
+    subprocess.run(["nix-build", "--no-out-link", "-E", expression + "set.packages"],
+                   stdout=subprocess.DEVNULL, check=True)
+    for name, path in {
+        "folio": "share/applications/folio-chooser.desktop",
+        "omarchy-hyprland-titlebars": "lib/omarchy-hyprland-titlebars/titlebars.so",
+        "omarchy-nvim": "etc/skel/.config/nvim/init.lua",
+        "owe": "lib/systemd/user/owed.service",
+        "superwhisper-bin": "share/superwhisper/setup-user",
+        "omarchy-speedtest": "lib/omarchy/speedtest",
+        "omawrite": "bin/omawrite",
+    }.items():
+        assert (Path(packages[name]) / path).is_file(), (name, path)
+    themes = Path(packages["omarchy-themes-backgrounds"]) / "share/omarchy/themes"
+    assert any(themes.glob("*/backgrounds/*")), themes
+    print(f"Built {len(set(packages.values()))} unique packages including desktop dependencies")
