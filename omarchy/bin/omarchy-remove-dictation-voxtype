@@ -14,10 +14,14 @@ if omarchy-cmd-present voxtype; then
   systemctl --user disable --now voxtype.service 2>/dev/null || true
   systemctl --user daemon-reload
 
-  # Remove packages and configs
-  omarchy-pkg-drop voxtype-bin
-  rm -rf ~/.config/voxtype
-  rm -rf ~/.local/share/voxtype
+  # The system package and offline model stay available to other accounts.
+  if [[ -s ${OMARCHY_VOXTYPE_MODEL:-/etc/wnix/ggml-base.en.bin} ]]; then
+    omarchy-done mark agent-dictation
+  else
+    omarchy-pkg-drop voxtype-bin
+    rm -rf ~/.config/voxtype
+    rm -rf ~/.local/share/voxtype
+  fi
   backend_config="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/defaults/dictation"
   if [[ -f $backend_config && $(< "$backend_config") == "voxtype" ]]; then
     rm "$backend_config"

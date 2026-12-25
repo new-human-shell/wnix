@@ -22,11 +22,13 @@ unlink_package_link() {
   fi
 }
 
-unlink_package_link "$HOME/.local/bin/superwhisper" /usr/bin/superwhisper
-unlink_package_link "$data_home/superwhisper/app/current" /opt/superwhisper
-unlink_package_link "$config_home/omarchy/plugins/superwhisper-panel" /opt/superwhisper/assets/omarchy-plugin/superwhisper-panel
-for agent in .agents .claude .codex .pi/agent; do
-  unlink_package_link "$HOME/$agent/skills/superwhisper" /opt/superwhisper/assets/agent-skill/superwhisper
+for prefix in "" /run/current-system/sw; do
+  unlink_package_link "$HOME/.local/bin/superwhisper" "${prefix:-/usr}/bin/superwhisper"
+  unlink_package_link "$data_home/superwhisper/app/current" "$prefix/opt/superwhisper"
+  unlink_package_link "$config_home/omarchy/plugins/superwhisper-panel" "$prefix/opt/superwhisper/assets/omarchy-plugin/superwhisper-panel"
+  for agent in .agents .claude .codex .pi/agent; do
+    unlink_package_link "$HOME/$agent/skills/superwhisper" "$prefix/opt/superwhisper/assets/agent-skill/superwhisper"
+  done
 done
 
 backend_config="$config_home/omarchy/defaults/dictation"

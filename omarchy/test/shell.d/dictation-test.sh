@@ -7,6 +7,7 @@ test_tmp=$(mktemp -d)
 trap 'rm -rf "$test_tmp"' EXIT
 export HOME="$test_tmp/home" XDG_CONFIG_HOME="$test_tmp/config" OMARCHY_PATH="$ROOT"
 export DICTATION_LOG="$test_tmp/calls" DICTATION_INSTALLED="voxtype superwhisper hex"
+export OMARCHY_VOXTYPE_MODEL="$test_tmp/no-bundled-model"
 mkdir -p "$test_tmp/bin" "$XDG_CONFIG_HOME/omarchy/defaults"
 export PATH="$test_tmp/bin:$ROOT/bin:$PATH"
 config="$XDG_CONFIG_HOME/omarchy/defaults/dictation"
@@ -373,11 +374,10 @@ printf '[Groups/0/Items/0]\nName=keyboard-us\n[Groups/0/Items/1]\nName=keyboard-
 rm -r "$XDG_CONFIG_HOME/fcitx5" "$XDG_CONFIG_HOME/omarchy/keyboard-layouts"
 pass "Right Alt records at once on US and once held alone where it is AltGr"
 
-# Fresh users receive the backend choice through the settings package's skel.
-cp "$ROOT/config/omarchy/defaults/dictation" "$config"
-[[ $(omarchy-default-dictation) == "superwhisper" ]] || fail "fresh users default to Superwhisper"
+# Fresh accounts opt in by linking an agent or selecting a backend.
+[[ ! -s $ROOT/config/omarchy/defaults/dictation ]] || fail "a fresh account should leave Right Alt available until setup"
 printf '%s\n' voxtype > "$config"
-pass "fresh users get Superwhisper as their default backend"
+pass "fresh users have no preselected backend"
 
 lua - <<'LUA' || fail "desktop integration follows the selected backend without personal Hyprland config"
 local root = os.getenv("ROOT")

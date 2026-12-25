@@ -59,7 +59,7 @@ translate = false
 
 [output]
 # Primary output mode: "type" or "clipboard"
-# - type: Simulates keyboard input at cursor position (requires ydotool)
+# - type: Simulates keyboard input at cursor position (uses wtype on Wayland)
 # - clipboard: Copies text to clipboard (requires wl-copy)
 mode = "type"
 

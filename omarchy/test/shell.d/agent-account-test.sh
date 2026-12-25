@@ -9,6 +9,8 @@ require_command python3
 
 test_tmp=$(mktemp -d)
 trap 'rm -rf "$test_tmp"' EXIT
+# Never start a real user service while testing logins on an installed wnix.
+export OMARCHY_VOXTYPE_MODEL="$test_tmp/no-bundled-model"
 
 mock_bin="$test_tmp/bin"
 notifications="$test_tmp/notifications"
@@ -1220,7 +1222,8 @@ pass "any account can be removed, the primary handing its role on"
 
   # A running agy read its sign-in when it started and keeps it, so the switch
   # goes ahead, but the account it may still be on can't be removed under it.
-  (exec -a agy sleep 30) &
+  # A multicall coreutils sleep dispatches on argv[0] and rejects "agy".
+  (exec -a agy python3 -I -S -c 'import time; time.sleep(30)') &
   running=$!
   # Ready once the child runs as agy, not after a guess at how long that takes.
   for _ in {1..100}; do

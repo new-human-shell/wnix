@@ -8,6 +8,7 @@ set -euo pipefail
 # Use only the bundled model. Never start an interactive installer from
 # account setup, and never take the agent's credentials for transcription.
 [[ -s ${OMARCHY_VOXTYPE_MODEL:-/etc/wnix/ggml-base.en.bin} ]] || exit 0
+[[ ${OMARCHY_TINY:-0} != "1" ]] || exit 0
 selection="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/defaults/dictation"
 if [[ -s $selection ]]; then
   if [[ $(<"$selection") == "voxtype" && -z ${1:-} ]]; then
