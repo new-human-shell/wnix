@@ -1,0 +1,200 @@
+{
+  "aether": {
+    "channel": "stable",
+    "file": "aether-5.1.0-2-x86_64.pkg.tar.zst",
+    "sha256": "f347fcb43e76517e2749f98887319ade3a1173267b3b76e33960ed2b5c88ae3e",
+    "version": "5.1.0-2"
+  },
+  "asdcontrol": {
+    "channel": "stable",
+    "file": "asdcontrol-1:0.6.0-3-x86_64.pkg.tar.zst",
+    "sha256": "905c3fa28b572d1e9ad30a1658fca5b52dd73a72538c451a846047cae0e79be0",
+    "version": "1:0.6.0-3"
+  },
+  "disktree-bin": {
+    "channel": "stable",
+    "file": "disktree-bin-0.11.0-3-x86_64.pkg.tar.zst",
+    "sha256": "d55e0d75afeca5f2a491264bd22afb440cadc62e8107736e7b216bf6b2ebb3c1",
+    "version": "0.11.0-3"
+  },
+  "fantasi": {
+    "channel": "stable",
+    "file": "fantasi-0.3.4-1-x86_64.pkg.tar.zst",
+    "sha256": "e33f2aa0b58f02afaab5f92befe8721376d3a534abbb32987d7d7cfbc6d83663",
+    "version": "0.3.4-1"
+  },
+  "flowtunes": {
+    "channel": "stable",
+    "file": "flowtunes-0.4.1-1-x86_64.pkg.tar.zst",
+    "sha256": "74c09145e9ab7fba220df13ba8f1bc825b31df898036e60377be8d8bb5664082",
+    "version": "0.4.1-1"
+  },
+  "folio": {
+    "channel": "stable",
+    "file": "folio-0.8.7-1-x86_64.pkg.tar.zst",
+    "sha256": "420c84ab32c51546725f5d952c22872a98a47a1ce33c1ee87b42b34bddff84da",
+    "version": "0.8.7-1"
+  },
+  "gliff": {
+    "channel": "stable",
+    "file": "gliff-0.5.2-1-x86_64.pkg.tar.zst",
+    "sha256": "934a939b12133ec3fdbd55c8cba91a221830f422cd1ad65f2a578b216990d6ab",
+    "version": "0.5.2-1"
+  },
+  "hype": {
+    "channel": "stable",
+    "file": "hype-0.7.1-2-x86_64.pkg.tar.zst",
+    "sha256": "d2cea724269d2dabea6be90d602ebad2d30ce3a0f2fe9cf046c7f6a47b897679",
+    "version": "0.7.1-2"
+  },
+  "monologue": {
+    "channel": "stable",
+    "file": "monologue-0.4.1-1-x86_64.pkg.tar.zst",
+    "sha256": "cb55923ee259c6aea502bd2bcfb31f12caa6af7936d3aad7de9f7776df7e1e2d",
+    "version": "0.4.1-1"
+  },
+  "omacalc": {
+    "channel": "stable",
+    "file": "omacalc-0.4.2-1-x86_64.pkg.tar.zst",
+    "sha256": "1f6e2d36e80ed69ea9a211d6198e5739cfb5294154d95f819a7fdd8c980accc7",
+    "version": "0.4.2-1"
+  },
+  "omacut": {
+    "channel": "stable",
+    "file": "omacut-0.8.4-1-x86_64.pkg.tar.zst",
+    "sha256": "9158a5306a6958e9a2ca3dc25c8a48dd3d84fdf30bb5d8198db2b1af29c1e5e5",
+    "version": "0.8.4-1"
+  },
+  "omarchy-local-ai": {
+    "channel": "stable",
+    "file": "omarchy-local-ai-0.22.0-1-any.pkg.tar.zst",
+    "sha256": "7b178d0371e9473dfbb7d1dba8950ee2b573e957836be5bb5de90b8088492fac",
+    "version": "0.22.0-1"
+  },
+  "omarchy-nvim": {
+    "channel": "stable",
+    "file": "omarchy-nvim-2026.9.21-8-x86_64.pkg.tar.zst",
+    "sha256": "cc4597763552d9e4d98e36ecf918c1bb50e07695cb8f2938fe560a12cf7cb7f9",
+    "version": "2026.9.21-8"
+  },
+  "omarchy-screensaver": {
+    "channel": "stable",
+    "file": "omarchy-screensaver-1.3.1-1-x86_64.pkg.tar.zst",
+    "sha256": "44ace38a17a0e3bd0e8536e739110517f4ec7ad681c10e48f20776ad830b8e06",
+    "version": "1.3.1-1"
+  },
+  "omarchy-speedtest": {
+    "channel": "stable",
+    "file": "omarchy-speedtest-0.2.4-1-x86_64.pkg.tar.zst",
+    "sha256": "f01d203b71003a6bef6e30f9924d2dc53b9e34774a9f1e513fbcc21661ed97d3",
+    "version": "0.2.4-1"
+  },
+  "omarchy-splashd": {
+    "channel": "edge",
+    "file": "omarchy-splashd-0.1.3rc4.g76a87a7-1-x86_64.pkg.tar.zst",
+    "sha256": "91d07aa5ecef4d09a5be9669edd9d131b82d598c223b8359af2c7fb88a486188",
+    "version": "0.1.3rc4.g76a87a7-1"
+  },
+  "omarchy-themes-backgrounds": {
+    "channel": "stable",
+    "file": "omarchy-themes-backgrounds-2026.12.21-1-any.pkg.tar.zst",
+    "sha256": "4793d4a7f9630460bf5330ac67e869e6e786b11a738d23f287c1a6c1f13a10e2",
+    "version": "2026.12.21-1"
+  },
+  "omarchy-themes-intros": {
+    "channel": "stable",
+    "file": "omarchy-themes-intros-2026.12.03-1-any.pkg.tar.zst",
+    "sha256": "1a439995aada1fe2095ae29a23453e70819d927eac630dc6b430b88620eec7f7",
+    "version": "2026.12.03-1"
+  },
+  "omarchy-themes-loops": {
+    "channel": "stable",
+    "file": "omarchy-themes-loops-2026.11.30-1-any.pkg.tar.zst",
+    "sha256": "e3973bab1a478ac542b10f7e7ce21df571f8dbe3536138dba5a3d27fe90d5eea",
+    "version": "2026.11.30-1"
+  },
+  "omarchy-tiny-background": {
+    "channel": "stable",
+    "file": "omarchy-tiny-background-0.1.0-1-x86_64.pkg.tar.zst",
+    "sha256": "c647a980d94d1f06ce892cbdec2fb26bd27b2dde023917307f0a7a67ed51ee52",
+    "version": "0.1.0-1"
+  },
+  "omarchy-tiny-launcher": {
+    "channel": "edge",
+    "file": "omarchy-tiny-launcher-0.1.2-1-x86_64.pkg.tar.zst",
+    "sha256": "3d278ca062d6586e48fda0ab765499179094936d15034371761b57e66a33ea6c",
+    "version": "0.1.2-1"
+  },
+  "omarchy-tiny-status": {
+    "channel": "edge",
+    "file": "omarchy-tiny-status-0.1.2-1-x86_64.pkg.tar.zst",
+    "sha256": "a1f9f8651a953ed8e73b347d11da99f4ec454c4e5e3f9dbde35a0bf49c520488",
+    "version": "0.1.2-1"
+  },
+  "omasnap": {
+    "channel": "stable",
+    "file": "omasnap-1.27.0-1-x86_64.pkg.tar.zst",
+    "sha256": "2d9c32e1ac30bd8acd37b8a169d21cf64f74fbf701313d073040dd2730f0ae5d",
+    "version": "1.27.0-1"
+  },
+  "omaview": {
+    "channel": "stable",
+    "file": "omaview-0.1.2-1-x86_64.pkg.tar.zst",
+    "sha256": "9ff978e23288ffa381ca4b4cef9f2bf48509449e2e9f9aa3a2955c42d44b70c7",
+    "version": "0.1.2-1"
+  },
+  "omawrite": {
+    "channel": "stable",
+    "file": "omawrite-0.7.9-1-x86_64.pkg.tar.zst",
+    "sha256": "8978223feb705c871f1f7ff6c7e34b7b94635c69630204b386a0370f65fa5516",
+    "version": "0.7.9-1"
+  },
+  "owe": {
+    "channel": "stable",
+    "file": "owe-0.2.20-2-x86_64.pkg.tar.zst",
+    "sha256": "9905749f75f1af89655642275ae9f6be5d576dcc8bc241ba0993d68d7415b3bf",
+    "version": "0.2.20-2"
+  },
+  "plain": {
+    "channel": "stable",
+    "file": "plain-0.4.2-1-x86_64.pkg.tar.zst",
+    "sha256": "b7b67524a904103dceddf52c60cfbfa8550113794e357e31a99491754f7a44ae",
+    "version": "0.4.2-1"
+  },
+  "playwright-cli": {
+    "channel": "stable",
+    "file": "playwright-cli-0.1.27-1-any.pkg.tar.zst",
+    "sha256": "5aefbc391670c7b97ec61f12a4eff8d7c00f3ce354af0891717fd1c66a98f006",
+    "version": "0.1.27-1"
+  },
+  "signed": {
+    "channel": "stable",
+    "file": "signed-0.3.2-4-x86_64.pkg.tar.zst",
+    "sha256": "dd809e53a26e878ff25e53ff2d8ce16058e37c78de3781b7ba6baa242ebcd4cf",
+    "version": "0.3.2-4"
+  },
+  "superwhisper-bin": {
+    "channel": "stable",
+    "file": "superwhisper-bin-1:1.4.1-1-x86_64.pkg.tar.zst",
+    "sha256": "72956205d62dc995e9b58c3ebe4941cc658c7059fb0b272fba1f9177e95f96d2",
+    "version": "1:1.4.1-1"
+  },
+  "tobi-try": {
+    "channel": "stable",
+    "file": "tobi-try-1.10.1-3-any.pkg.tar.zst",
+    "sha256": "bcaf19d1a6b271ac262e8ea794e2b49dcadb087516045a16f7bf7caf48a7568e",
+    "version": "1.10.1-3"
+  },
+  "ttfx": {
+    "channel": "stable",
+    "file": "ttfx-0.5.1-2-x86_64.pkg.tar.zst",
+    "sha256": "b4371245cbd4f99f409f2c12273720ab7f54ec051ec64d043fa4cfd71eb609c6",
+    "version": "0.5.1-2"
+  },
+  "vi": {
+    "channel": "stable",
+    "file": "vi-1:070224-9-x86_64.pkg.tar.zst",
+    "sha256": "a1ff749060b4cc7094d99166507afe96e9578e504a562ce7553e1c039ad00d95",
+    "version": "1:070224-9"
+  }
+}

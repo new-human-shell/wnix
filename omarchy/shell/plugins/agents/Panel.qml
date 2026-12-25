@@ -1136,14 +1136,14 @@ Panel {
   function openOpenCodeLogin() {
     root.close()
     Util.execArgv(["omarchy-launch-floating-terminal-with-presentation",
-                   'omarchy-install-ai-cli opencode && opencode auth login && { [[ -n $(omarchy-default-agent) ]] || omarchy-default-agent --select opencode; }'])
+                   'omarchy-install-ai-cli opencode && opencode auth login && { omarchy-agent-dictation --linked || true; } && { [[ -n $(omarchy-default-agent) ]] || omarchy-default-agent --select opencode; }'])
   }
 
   function openTerminalLogin(id) {
     root.close()
     if (id === "kimi") {
       Util.execArgv(["omarchy-launch-floating-terminal-with-presentation",
-                     'omarchy-install-ai-cli kimi && kimi login && { omarchy-shell omarchy.agents showAgent kimi true >/dev/null 2>&1 || true; } && { omarchy-agent-launcher kimi || true; } && { omarchy-agent-usage-update --force kimi || true; } && { [[ -n $(omarchy-default-agent) ]] || omarchy-default-agent --select kimi; }'])
+                     'omarchy-install-ai-cli kimi && kimi login && { omarchy-agent-dictation --linked || true; } && { omarchy-shell omarchy.agents showAgent kimi true >/dev/null 2>&1 || true; } && { omarchy-agent-launcher kimi || true; } && { omarchy-agent-usage-update --force kimi || true; } && { [[ -n $(omarchy-default-agent) ]] || omarchy-default-agent --select kimi; }'])
     }
   }
 

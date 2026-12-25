@@ -135,6 +135,8 @@ default_if_unset() {
 # Each stays up until it's clicked or closed: the sign-in finishes in the
 # browser, where a toast that leaves on its own goes unseen.
 finish() {
+  # A successful account link should survive a local audio setup failure.
+  omarchy-agent-dictation --linked </dev/null >/dev/null || echo "Could not enable local dictation. Run omarchy agent dictation to retry." >&2
   # An agent hidden from the panel, as removing its sign-in does, shows again
   # however it was signed in to.
   omarchy-shell omarchy.agents showAgent "$provider" true >/dev/null 2>&1

@@ -25,12 +25,22 @@ if [[ ! -e $config_home/voxtype/config.toml ]]; then
   fi
 fi
 
-# Setup reuses the configured model and downloads it only when missing.
-# Retry these steps even when an earlier attempt already installed the binary.
-voxtype setup --download --no-post-install
-voxtype setup systemd
-systemctl --user enable --now voxtype.service
+model=${OMARCHY_VOXTYPE_MODEL:-/etc/wnix/ggml-base.en.bin}
+if [[ -s $model ]]; then
+  # Nix supplies both the model and the user service. Leave a user's
+  # existing model and editable config in place.
+  models="${XDG_DATA_HOME:-$HOME/.local/share}/voxtype/models"
+  mkdir -p "$models"
+  if [[ ! -e $models/ggml-base.en.bin ]]; then
+    ln -s "$model" "$models/ggml-base.en.bin"
+  fi
+  systemctl --user start voxtype.service
+else
+  voxtype setup --download --no-post-install
+  voxtype setup systemd
+  systemctl --user enable --now voxtype.service
+fi
 
 omarchy-dictation-use voxtype
 omarchy-restart-hyprctl
-omarchy-notification-send -g  "$(omarchy-i18n dictation.voxtypeReady)" "$(omarchy-i18n dictation.hint)" -t 10000
+omarchy-notification-send -g  "$(omarchy-i18n dictation.voxtypeReady)" "$(omarchy-i18n dictation.hint)" -t 10000 || true

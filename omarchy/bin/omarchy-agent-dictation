@@ -1,0 +1,28 @@
+#!/bin/bash
+
+# omarchy:summary=Enable local dictation after linking an agent, or resume it at login
+# omarchy:hidden=true
+
+set -euo pipefail
+
+# Use only the bundled model. Never start an interactive installer from
+# account setup, and never take the agent's credentials for transcription.
+[[ -s ${OMARCHY_VOXTYPE_MODEL:-/etc/wnix/ggml-base.en.bin} ]] || exit 0
+selection="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/defaults/dictation"
+if [[ -s $selection ]]; then
+  if [[ $(<"$selection") == "voxtype" && -z ${1:-} ]]; then
+    systemctl --user start voxtype.service
+  fi
+  exit 0
+fi
+
+# Removing dictation after setup is a preference too. A subsequent sign-in
+# should leave Right Alt free in that case.
+omarchy-done check agent-dictation && exit 0
+if [[ ${1:-} != "--linked" ]]; then
+  omarchy-agent-account-state list | jq -e 'any(.[].accounts[]; .signedIn)' >/dev/null || exit 0
+fi
+
+omarchy-cmd-present voxtype
+omarchy-install-dictation-voxtype
+omarchy-done mark agent-dictation

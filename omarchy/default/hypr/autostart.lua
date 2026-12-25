@@ -14,7 +14,7 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("omarchy-launch-shell")
   -- Export Wayland/Hyprland runtime vars to systemd and D-Bus so
   -- omarchy-system-session wait-ready can release graphical-session.target.
-  hl.exec_cmd("omarchy-system-session finalize")
+  hl.exec_cmd("omarchy-system-session finalize && omarchy-agent-dictation")
 
   local home = os.getenv("HOME")
   if not home or not regular_file_exists(home .. "/.local/state/omarchy/done/first-run-user") then
