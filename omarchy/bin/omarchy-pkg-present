@@ -1,10 +1,6 @@
 #!/bin/bash
 
-# omarchy:summary=Returns true if all of the named packages are installed on the system (or false if any of them are missing).
+# omarchy:summary=Check that every package is installed
 # omarchy:args=<packages...>
 
-for pkg in "$@"; do
-  pacman -Q -- "$pkg" &>/dev/null || exit 1
-done
-
-exit 0
+exec wnix-pkg present "$@"

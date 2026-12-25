@@ -1,0 +1,5 @@
+#!/bin/bash
+
+# omarchy:summary=List wnix system and profile packages
+
+exec wnix-pkg list "$@"

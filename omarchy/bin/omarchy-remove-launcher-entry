@@ -97,11 +97,11 @@ if is_user_desktop_file; then
   exit 0
 fi
 
-if package_name="$(pacman -Qqo -- "$desktop_file" 2>/dev/null | head -1)" && [[ -n $package_name ]]; then
+if package_name="$(wnix-pkg owner "$desktop_file" 2>/dev/null | head -1)" && [[ -n $package_name ]]; then
   display_name="${entry_name:-$desktop_name}"
   quoted_package="$(printf '%q' "$package_name")"
   quoted_display="$(printf '%q' "$display_name")"
-  uninstall_in_terminal "echo Uninstalling $quoted_display...; sudo pacman -Rns $quoted_package"
+  uninstall_in_terminal "echo Uninstalling $quoted_display...; omarchy-pkg-drop $quoted_package"
   exit 0
 fi
 
