@@ -7,8 +7,6 @@
     sha256 = "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002";
   };
 
-  environment.systemPackages = with pkgs; [ voxtype wtype wl-clipboard ];
-
   # omarchy-agent-dictation starts this only after a successful link, or on
   # subsequent logins with Voxtype selected. Hyprland owns the key bindings.
   systemd.user.services.voxtype = {

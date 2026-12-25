@@ -1,0 +1,181 @@
+#!/usr/bin/python3
+"""Package operations used by both the wnix menu and the Omarchy CLI."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+SOURCE = Path("/etc/nixos")
+STATE = Path("/etc/wnix")
+PROFILE = Path.home() / ".local/state/nix/profiles/wnix"
+ALIASES = {
+    "openai-codex": "codex", "voxtype-bin": "voxtype", "brave-bin": "brave",
+    "visual-studio-code-bin": "vscode", "microsoft-edge-stable-bin": "microsoft-edge",
+    "slack-desktop": "slack", "zed": "zed-editor", "crush-bin": "crush",
+    "1password": "_1password-gui", "1password-cli": "_1password-cli",
+    "sublime-text-4": "sublime4", "nvim": "neovim",
+}
+
+
+def output(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def check_names(names):
+    for name in names:
+        if not re.fullmatch(r"[A-Za-z0-9_+][A-Za-z0-9_+-]*(?:[.][A-Za-z0-9_+-]+)*", name):
+            raise SystemExit(f"Invalid package name {name!r}")
+
+
+def profile():
+    if not PROFILE.exists():
+        return {}
+    return json.loads(output("nix", "profile", "list", "--profile", PROFILE, "--json"))["elements"]
+
+
+def attribute(entry, key):
+    return entry.get("attrPath", key).removeprefix("legacyPackages.x86_64-linux.")
+
+
+def inventory():
+    names = set((STATE / "packages").read_text().splitlines())
+    names.update(attribute(entry, key) for key, entry in profile().items() if entry.get("active", True))
+    names.update(alias for alias, name in ALIASES.items() if name in names)
+    return names
+
+
+def owner(path):
+    target = path.resolve()
+    for name, root in json.loads((STATE / "owners.json").read_text()).items():
+        if target.is_relative_to(root):
+            return name
+    for key, entry in profile().items():
+        if any(target.is_relative_to(root) for root in entry["storePaths"]):
+            return attribute(entry, key)
+    return None
+
+
+def change_profile(action, names):
+    check_names(names)
+    installed = inventory()
+    add = action == "add"
+    names = [name for name in dict.fromkeys(names) if (name in installed) != add]
+    if not names:
+        return
+    # Bundled defaults have an editable system declaration. Always re-add
+    # removed defaults from the fork, e.g. Omarchy's Folio, not pkgs.folio.
+    defaults = set((STATE / "defaults").read_text().splitlines())
+    bundled = [name for name in names if name in defaults]
+    if bundled:
+        if not (SOURCE / "nix/choices.json").is_file():
+            raise SystemExit("Install wnix to change the bundled system packages.")
+        subprocess.run(["sudo", "/run/current-system/sw/bin/wnix-pkg",
+                        "system-" + action, *bundled], check=True)
+    names = [ALIASES.get(n, n) for n in names if n not in defaults]
+    if not names:
+        return
+    PROFILE.parent.mkdir(parents=True, exist_ok=True)
+    if add:
+        args = ["--impure", *["nixpkgs#" + n for n in names]]
+    else:
+        args = [k for k, e in profile().items() if attribute(e, k) in names]
+        if not args:
+            raise SystemExit("This package is part of the desktop. Edit /etc/nixos/nix/system.nix.")
+    subprocess.run(["nix", "profile", action, "--profile", PROFILE, *args], check=True,
+                   env=dict(os.environ, NIXPKGS_ALLOW_UNFREE="1"))
+
+
+def replace(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+        temp.write(data)
+        os.fchmod(temp.fileno(), 0o644)
+    os.replace(temp.name, path)
+
+
+def switch(action, names):
+    if os.geteuid() != 0:
+        raise SystemExit("A system change requires sudo.")
+    check_names(names)
+    with open("/run/wnix-switch.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if action == "update":
+            path = SOURCE / "nix/pin.json"
+            pin = json.loads(output("nix", "flake", "metadata", "--refresh", "--json",
+                                    "github:NixOS/nixpkgs/nixos-unstable"))["locked"]
+            new = {"rev": pin["rev"], "sha256": pin["narHash"]}
+        else:
+            path = SOURCE / "nix/choices.json"
+            new = json.loads(path.read_text())
+            removed = set(new["remove"])
+            if action == "system-remove":
+                removed.update(names)
+            elif action == "system-add":
+                removed.difference_update(names)
+            else:
+                removed.clear()
+            new["remove"] = sorted(removed)
+        old = path.read_bytes()
+        replace(path, (json.dumps(new, indent=2) + "\n").encode())
+        try:
+            pkgs = output("nix", "eval", "--raw", "--impure", "--file", SOURCE / "nix/source.nix")
+            subprocess.run(["nixos-rebuild", "switch", "--no-flake", "-I", "nixpkgs=" + pkgs],
+                           check=True, cwd=SOURCE)
+        except BaseException:
+            replace(path, old)
+            raise
+
+
+def main(action, *names):
+    if action == "list":
+        print(*sorted(inventory()), sep="\n")
+    elif action == "present":
+        return 0 if set(names) <= inventory() else 1
+    elif action in ("add", "remove"):
+        change_profile(action, names)
+    elif action in ("system-add", "system-remove", "restore", "update"):
+        switch(action, names)
+    elif action == "owner":
+        name = owner(Path(names[0]))
+        if not name:
+            return 1
+        print(name)
+    elif action == "profile":
+        if PROFILE.exists():
+            subprocess.run(["nix", "profile", "upgrade", "--profile", PROFILE, "--all", "--impure"],
+                           check=True, env=dict(os.environ, NIXPKGS_ALLOW_UNFREE="1"))
+    elif action == "available":
+        current = (STATE / "revision").read_text().strip()
+        latest = output("git", "ls-remote", "https://github.com/NixOS/nixpkgs.git",
+                        "refs/heads/nixos-unstable").split()[0]
+        if latest == current:
+            print("wnix is up to date")
+            return 1
+        print("nixpkgs", current[:9], "→", latest[:9])
+    elif action in ("install", "drop"):
+        if action == "install":
+            listing = json.loads(output("nix-instantiate", "--eval", "--strict", "--json",
+                                        "-E", "builtins.attrNames (import <nixpkgs> {})"))
+            choices = set(listing) | set((STATE / "defaults").read_text().splitlines())
+            choices -= inventory()
+        else:
+            choices = set((STATE / "defaults").read_text().splitlines()) & inventory()
+            choices.update(attribute(e, k) for k, e in profile().items())
+        selection = subprocess.run(["fzf", "--multi", "--prompt", "wnix · " + action + " > "],
+                                   text=True, input="\n".join(sorted(choices)), stdout=subprocess.PIPE)
+        if selection.returncode == 0:
+            change_profile("add" if action == "install" else "remove", selection.stdout.splitlines())
+    else:
+        raise SystemExit("Use wnix pkg add, drop, list, install or remove.")
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(*sys.argv[1:]) if len(sys.argv) > 1 else main("list"))
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)
+    except OSError as error:
+        sys.exit(str(error))

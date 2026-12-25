@@ -1,0 +1,22 @@
+#!/bin/bash
+set -e
+. /etc/profile
+export OMARCHY_PATH=/usr/share/omarchy XDG_SESSION_CLASS=user
+export PATH="$OMARCHY_PATH/bin:$PATH"
+cd "$HOME"
+state="$HOME/.local/state/omarchy"
+if [[ ! -e $state/done/finalize-user ]]; then
+  mkdir -p "$state" "$HOME/.config"
+  cp -r --no-clobber --no-preserve=mode "$OMARCHY_PATH/config/." "$HOME/.config/"
+  if [[ ! -e $HOME/.bashrc ]]; then
+    install -m644 "$OMARCHY_PATH/default/bashrc" "$HOME/.bashrc"
+  fi
+  if command -v omarchy-nvim-setup >/dev/null && [[ ! -d $HOME/.config/nvim ]]; then
+    omarchy-nvim-setup || echo 'See omarchy-nvim-setup to configure Neovim.' >&2
+  fi
+  if ! omarchy-provision-user --first-install >"$state/provision.log" 2>&1; then
+    cat "$state/provision.log" >&2
+    [[ -s $state/current/theme.name ]] || OMARCHY_THEME_HEADLESS=1 omarchy-theme-set "$(omarchy-theme-default)"
+  fi
+fi
+exec systemd-cat --identifier=wnix-session omarchy-system-session start
